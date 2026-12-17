@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -17,39 +18,75 @@ class AuthenticationTest extends TestCase
         $this->get('/register')->assertOk()->assertSee('Join the');
     }
 
-    public function test_a_user_can_register_and_is_logged_in(): void
+    public function test_a_user_can_register_with_firebase_and_is_logged_in(): void
     {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
+                'localId' => 'firebase-123',
+                'email' => 'alex@example.com',
+            ]),
+        ]);
+        $oldUser = User::factory()->create(['email' => 'alex@example.com']);
+
         $this->post('/register', [
             'name' => 'Alex',
             'email' => 'Alex@example.com',
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'firebase_uid' => 'attacker-controlled',
         ])->assertRedirect('/');
 
-        $user = User::where('email', 'alex@example.com')->firstOrFail();
-        $this->assertTrue(Hash::check('password123', $user->password));
+        $user = User::where('firebase_uid', 'firebase-123')->firstOrFail();
+        $this->assertNotSame($oldUser->id, $user->id);
+        $this->assertSame('alex@example.com', $user->email);
+        $this->assertFalse(Hash::check('password123', $user->password));
         $this->assertAuthenticatedAs($user);
         $this->get('/')->assertSee('HI, Alex')->assertSee('LOG OUT');
+        Http::assertSent(fn ($request) => $request['email'] === 'alex@example.com' && $request['password'] === 'password123');
     }
 
     public function test_registration_rejects_duplicate_email_and_invalid_password(): void
     {
-        User::factory()->create(['email' => 'alex@example.com']);
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
+                'error' => ['message' => 'EMAIL_EXISTS'],
+            ], 400),
+        ]);
 
         $this->post('/register', [
             'name' => 'Alex',
             'email' => 'ALEX@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHasErrors(['email' => 'An account with this email already exists.']);
+
+        $this->post('/register', [
+            'name' => 'Alex',
+            'email' => 'alex@example.com',
             'password' => 'short',
             'password_confirmation' => 'different',
-        ])->assertSessionHasErrors(['email', 'password']);
+        ])->assertSessionHasErrors(['password']);
 
         $this->assertGuest();
-        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseCount('users', 0);
+        Http::assertSentCount(1);
     }
 
     public function test_user_can_log_in_and_log_out(): void
     {
-        $user = User::factory()->create(['email' => 'alex@example.com', 'password' => 'password123']);
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
+                'localId' => 'firebase-123',
+                'email' => 'alex@example.com',
+            ]),
+        ]);
+        $user = User::factory()->create(['email' => 'alex@example.com', 'firebase_uid' => 'firebase-123']);
 
         $this->post('/login', ['email' => 'ALEX@example.com', 'password' => 'password123'])
             ->assertRedirect('/');
@@ -57,11 +94,18 @@ class AuthenticationTest extends TestCase
         $this->get('/login')->assertRedirect('/');
         $this->post('/logout')->assertRedirect('/');
         $this->assertGuest();
+        Http::assertSentCount(1);
     }
 
     public function test_invalid_credentials_are_rejected_and_login_attempts_are_limited(): void
     {
-        User::factory()->create(['email' => 'alex@example.com', 'password' => 'password123']);
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
+                'error' => ['message' => 'INVALID_LOGIN_CREDENTIALS'],
+            ], 400),
+        ]);
 
         for ($i = 0; $i < 5; $i++) {
             $this->post('/login', ['email' => 'alex@example.com', 'password' => 'incorrect'])
@@ -71,5 +115,105 @@ class AuthenticationTest extends TestCase
         $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
             ->assertSessionHasErrors('email');
         $this->assertGuest();
+        Http::assertSentCount(5);
+    }
+
+    public function test_firebase_login_creates_a_separate_local_account_for_existing_firebase_users(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
+                'localId' => 'firebase-existing',
+                'email' => 'alex@example.com',
+                'displayName' => 'Firebase Alex',
+            ]),
+        ]);
+        $oldUser = User::factory()->create(['email' => 'alex@example.com']);
+
+        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
+            ->assertRedirect('/');
+
+        $user = User::where('firebase_uid', 'firebase-existing')->firstOrFail();
+        $this->assertNotSame($oldUser->id, $user->id);
+        $this->assertSame('Firebase Alex', $user->name);
+        $this->assertAuthenticatedAs($user);
+        Http::assertSentCount(1);
+    }
+
+    public function test_invalid_firebase_response_does_not_log_in_a_user(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
+                'localId' => 'firebase-123',
+                'email' => 'someone-else@example.com',
+            ]),
+        ]);
+
+        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        Http::assertSentCount(1);
+    }
+
+    public function test_firebase_connection_failure_is_reported_to_the_user(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::failedConnection(),
+        ]);
+
+        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
+            ->assertSessionHasErrors(['email' => 'Sign in is temporarily unavailable. Please try again later.']);
+
+        $this->assertGuest();
+        Http::assertSentCount(1);
+    }
+
+    public function test_disabled_firebase_accounts_are_not_logged_in(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
+                'error' => ['message' => 'USER_DISABLED'],
+            ], 400),
+        ]);
+
+        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
+            ->assertSessionHasErrors(['email' => 'This account has been disabled.']);
+
+        $this->assertGuest();
+        Http::assertSentCount(1);
+    }
+
+    public function test_existing_laravel_sessions_are_signed_out(): void
+    {
+        $user = User::factory()->create(['firebase_uid' => null]);
+
+        $this->actingAs($user)->get('/')
+            ->assertOk()
+            ->assertSee('LOG IN')
+            ->assertDontSee('LOG OUT');
+
+        $this->assertGuest();
+    }
+
+    public function test_missing_firebase_configuration_is_reported_to_the_user(): void
+    {
+        config(['services.firebase.api_key' => null]);
+        Http::preventStrayRequests();
+        Http::fake();
+
+        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
+            ->assertSessionHasErrors(['email' => 'Sign in is temporarily unavailable. Please try again later.']);
+
+        $this->assertGuest();
+        Http::assertNothingSent();
     }
 }

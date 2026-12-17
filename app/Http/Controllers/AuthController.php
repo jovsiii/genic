@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\FirebaseAuthentication;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, FirebaseAuthentication $firebase): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
@@ -41,21 +42,23 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        try {
+            $identity = $firebase->authenticate($credentials['email'], $credentials['password']);
+        } catch (ValidationException $exception) {
             RateLimiter::hit($key, 60);
 
-            throw ValidationException::withMessages([
-                'email' => 'The email or password is incorrect.',
-            ]);
+            throw $exception;
         }
 
         RateLimiter::clear($key);
+        $user = $this->findOrCreateFirebaseUser($identity, $identity['name'] ?? $identity['email']);
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('home'));
     }
 
-    public function register(Request $request): RedirectResponse
+    public function register(Request $request, FirebaseAuthentication $firebase): RedirectResponse
     {
         if (is_string($request->input('email'))) {
             $request->merge(['email' => Str::lower($request->input('email'))]);
@@ -63,16 +66,37 @@ class AuthController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ]);
 
-        $user = User::create($data);
-        event(new Registered($user));
+        $identity = $firebase->authenticate($data['email'], $data['password'], register: true);
+        $user = $this->findOrCreateFirebaseUser($identity, $data['name']);
         Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->route('home');
+    }
+
+    /**
+     * @param  array{uid: string, email: string, name: string|null}  $identity
+     */
+    private function findOrCreateFirebaseUser(array $identity, string $name): User
+    {
+        $user = User::firstOrCreate(
+            ['firebase_uid' => $identity['uid']],
+            [
+                'name' => $name,
+                'email' => $identity['email'],
+                'password' => Str::random(64),
+            ],
+        );
+
+        if ($user->wasRecentlyCreated) {
+            event(new Registered($user));
+        }
+
+        return $user;
     }
 
     public function logout(Request $request): RedirectResponse
