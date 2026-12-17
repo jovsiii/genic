@@ -14,14 +14,25 @@
 <body>
     <div class="announcement">A LITTLE LESS ORDINARY. A LOT MORE YOU. <span>✳</span> GET TO KNOW GENIC</div>
 
-    <header class="site-header">
+    <header class="site-header storefront-header">
         <a class="wordmark" href="#top" aria-label="GENIC home">genic<span>®</span></a>
         <nav class="main-nav" aria-label="Main navigation">
             <a href="#collection">The collection</a>
             <a href="#about">Our story</a>
             <a href="#edit">The GENIC edit</a>
         </nav>
-        <a class="header-link" href="#collection">EXPLORE THE COLLECTION <span aria-hidden="true">↗</span></a>
+        <div class="account-nav">
+            @guest
+                <a href="{{ route('login') }}">LOG IN</a>
+                <a href="{{ route('register') }}">REGISTER <span aria-hidden="true">↗</span></a>
+            @else
+                <span class="account-greeting">HI, {{ auth()->user()->name }}</span>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit">LOG OUT <span aria-hidden="true">↗</span></button>
+                </form>
+            @endguest
+        </div>
     </header>
 
     <main id="top">
