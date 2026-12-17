@@ -23,4 +23,17 @@ class ExampleTest extends TestCase
             ->assertSee('data-filter="cargo-shorts"', false)
             ->assertSee('id="about"', false);
     }
+
+    public function test_storefront_assets_use_https_for_forwarded_https_requests(): void
+    {
+        config(['app.url' => 'http://genic-nu.vercel.app']);
+
+        $response = $this->withHeader('X-Forwarded-Proto', 'https')->get('http://genic-nu.vercel.app/');
+
+        $response->assertOk()
+            ->assertSee('href="https://genic-nu.vercel.app/css/storefront.css"', false)
+            ->assertSee('src="https://genic-nu.vercel.app/js/storefront.js"', false)
+            ->assertSee('href="https://genic-nu.vercel.app/login"', false)
+            ->assertSee('href="https://genic-nu.vercel.app/register"', false);
+    }
 }
