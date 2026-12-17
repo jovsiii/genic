@@ -2,6 +2,13 @@
 
 namespace App\Providers;
 
+use App\FirebaseCacheStore;
+use App\FirebaseDatabase;
+use App\FirebaseUserProvider;
+use Illuminate\Session\CacheBasedSessionHandler;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -12,7 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(FirebaseDatabase::class);
+        $this->app->singleton(FirebaseUserProvider::class);
     }
 
     /**
@@ -20,6 +28,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Cache::extend('firebase', fn ($app) => Cache::repository(new FirebaseCacheStore($app->make(FirebaseDatabase::class))));
+        Session::extend('firebase', fn ($app) => new CacheBasedSessionHandler(
+            clone $app['cache']->store('firebase'),
+            $app['config']['session.lifetime'],
+        ));
+        Auth::provider('firebase', fn ($app) => $app->make(FirebaseUserProvider::class));
+
         if ($this->app->isProduction()) {
             URL::forceHttps();
         }

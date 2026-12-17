@@ -19,17 +19,18 @@ php artisan serve
 ```
 
 Open the address printed by Artisan. Product names and imagery are sample content; checkout, payments, inventory, and order management are not implemented. Images and fonts load from external providers.
+The migration step applies to the default SQL-backed configuration; it is not required in the Firebase-backed mode described below.
 
 ## Firebase authentication
 
-Enable the Email/Password sign-in provider in Firebase Authentication and set `FIREBASE_WEB_API_KEY` to the project's Web API key in `.env`. Run `php artisan migrate` before using the login and registration pages. Firebase handles passwords; Laravel stores a separate local user record and session. No Firebase SDK installation is required.
+Enable Email/Password in Firebase Authentication and configure `FIREBASE_WEB_API_KEY` and `FIREBASE_DATABASE_URL`. To use Realtime Database for Laravel users, sessions, and rate limits, set `AUTH_USER_PROVIDER=firebase`, `SESSION_DRIVER=firebase`, `SESSION_ENCRYPT=true`, and `CACHE_STORE=firebase`. Set `FIREBASE_SERVICE_ACCOUNT_PATH` to an absolute path outside the repository, or use `FIREBASE_SERVICE_ACCOUNT_JSON` for a server-only secret. Keep Realtime Database security rules locked; the server authenticates using the service account.
 
-Existing Laravel-only accounts are not linked to Firebase accounts, even if their email addresses match, and existing Laravel-only sessions are signed out. A user must create a Firebase account or sign in with an existing Firebase account; old account data remains separate. Switching to another Firebase project requires a deliberate account migration because user IDs are project-specific.
+Existing SQL accounts and sessions are not migrated to Realtime Database. Firebase users can sign in to create a separate profile; old account data remains in SQL. Switching Firebase projects requires a deliberate account migration because user IDs are project-specific.
 
-Laravel sessions are independent of Firebase after login. Disabling a Firebase user blocks future logins but does not revoke existing Laravel sessions or remember-me cookies. Password reset and email verification are not implemented. Rolling back the Firebase migration requires resolving any duplicate local email addresses first.
+Laravel sessions are independent of Firebase after login. Disabling a Firebase user blocks future logins but does not revoke existing Laravel sessions or remember-me cookies. Password reset and email verification are not implemented. Expired Firebase cache and session entries are ignored on access; Realtime Database does not automatically delete entries that are never accessed again.
 
 ## Vercel deployment
 
-The Vercel container configuration runs Laravel rather than the Vite asset build. Configure a stable production `APP_KEY`, `APP_URL`, `FIREBASE_WEB_API_KEY`, and a persistent external MySQL or PostgreSQL database in Vercel. Use shared database-backed sessions and cache (`SESSION_DRIVER=database`, `CACHE_STORE=database`) and run `php artisan migrate --force` as a separate release step with access to that database before serving the new code. Never commit production credentials.
+The Vercel container configuration runs Laravel rather than the Vite asset build. Configure a stable production `APP_KEY`, `APP_URL`, the Firebase settings above, and the service-account JSON as a sensitive environment variable in Vercel. A local file path is not available in the deployed container. Never commit production credentials. Deploy configuration and code together; the Firebase-backed mode does not require SQL migrations.
 
 Run the feature tests with `php artisan test`.

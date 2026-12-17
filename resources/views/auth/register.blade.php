@@ -19,7 +19,9 @@
         @error('password') <p class="field-error" id="password-error" role="alert">{{ $message }}</p> @enderror
         <label for="password_confirmation">CONFIRM PASSWORD</label>
         <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" minlength="8" required>
+        <label class="remember-label" id="show-passwords-label" hidden><input id="show-passwords" type="checkbox" aria-controls="password password_confirmation"> Show passwords</label>
         <button class="button button-dark auth-submit" type="submit">CREATE ACCOUNT <span aria-hidden="true">↗</span></button>
     </form>
     <p class="auth-switch">Already have an account? <a href="{{ route('login') }}">Log in ↗</a></p>
+    <script src="{{ asset('js/register.js') }}" defer></script>
 @endsection

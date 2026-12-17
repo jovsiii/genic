@@ -24,6 +24,9 @@ return [
 
     'firebase' => [
         'api_key' => env('FIREBASE_WEB_API_KEY'),
+        'database_url' => env('FIREBASE_DATABASE_URL'),
+        'service_account_path' => env('FIREBASE_SERVICE_ACCOUNT_PATH'),
+        'service_account_json' => env('FIREBASE_SERVICE_ACCOUNT_JSON'),
     ],
 
     'ses' => [

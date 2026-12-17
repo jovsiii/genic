@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\FirebaseAuthentication;
+use App\FirebaseUserProvider;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +18,8 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
+    public function __construct(private FirebaseUserProvider $firebaseUsers) {}
+
     public function showLogin(): View
     {
         return view('auth.login');
@@ -81,8 +85,12 @@ class AuthController extends Controller
     /**
      * @param  array{uid: string, email: string, name: string|null}  $identity
      */
-    private function findOrCreateFirebaseUser(array $identity, string $name): User
+    private function findOrCreateFirebaseUser(array $identity, string $name): Authenticatable
     {
+        if (config('auth.providers.users.driver') === 'firebase') {
+            return $this->firebaseUsers->findOrCreate($identity, $name);
+        }
+
         $user = User::firstOrCreate(
             ['firebase_uid' => $identity['uid']],
             [

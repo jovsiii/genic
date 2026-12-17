@@ -34,6 +34,10 @@ return [
 
     'stores' => [
 
+        'firebase' => [
+            'driver' => 'firebase',
+        ],
+
         'array' => [
             'driver' => 'array',
             'serialize' => false,
