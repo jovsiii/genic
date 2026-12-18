@@ -69,6 +69,22 @@ class SellerOrdersTest extends TestCase
         $this->post('/seller/orders/two', ['status' => 'pending'])->assertSessionHasErrors('status');
     }
 
+    public function test_dashboard_summarizes_orders_by_status(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('orders')->andReturn([
+            'one' => ['customer_name' => 'Alex', 'status' => 'pending', 'items' => [['name' => 'Tee', 'quantity' => 1]]],
+            'two' => ['customer_name' => 'Sam', 'status' => 'pending', 'items' => [['name' => 'Jacket', 'quantity' => 1]]],
+            'three' => ['customer_name' => 'Lee', 'status' => 'accepted', 'items' => [['name' => 'Shorts', 'quantity' => 1]]],
+        ]);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->get('/seller/orders')->assertOk()->assertSeeTextInOrder([
+            'Total orders', '3', 'Pending', '2', 'Accepted', '1', 'Rejected', '0',
+        ])->assertSee('/seller/orders/one', false)->assertDontSee('/seller/orders/three', false);
+    }
+
     public function test_conflicting_order_decisions_do_not_overwrite_the_first_decision(): void
     {
         $this->asOwner();

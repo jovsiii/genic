@@ -1,38 +1,109 @@
-@extends('auth.layout')
-
-@section('title', 'Seller orders')
-@section('heading')Your <em>orders.</em>@endsection
-@section('intro', 'Review and respond to customer orders.')
-
-@section('form')
-    @if (session('success'))
-        <p role="status">{{ session('success') }}</p>
-    @endif
-    @if (session('error'))
-        <p role="alert">{{ session('error') }}</p>
-    @endif
-
-    @forelse ($orders as $id => $order)
-        <article class="seller-order">
-            <div class="seller-order-heading">
-                <h2>Order {{ $id }}</h2>
-                <strong>{{ ucfirst($order['status']) }}</strong>
+@php
+    $statusCounts = collect($orders)->countBy('status');
+@endphp
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Seller dashboard — GENIC</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/storefront.css') }}">
+</head>
+<body class="seller-dashboard">
+    <div class="seller-shell">
+        <aside class="seller-sidebar">
+            <a class="wordmark" href="{{ route('home') }}" aria-label="GENIC home">genic<span>®</span></a>
+            <div class="seller-sidebar-label">SELLER SPACE <span>✳</span></div>
+            <nav aria-label="Seller navigation" class="seller-nav">
+                <a class="seller-nav-current" href="{{ route('seller.orders.index') }}" aria-current="page"><span aria-hidden="true">▦</span> Orders <span>↗</span></a>
+                <a href="{{ route('home') }}"><span aria-hidden="true">↗</span> View storefront</a>
+            </nav>
+            <div class="seller-sidebar-footer">
+                <span>THE GENIC WAY</span>
+                <p>Good clothes.<br><em>Good energy.</em></p>
             </div>
-            <p>Customer: {{ $order['customer_name'] }}</p>
-            <ul>
-                @foreach ($order['items'] as $item)
-                    <li>{{ $item['name'] }} &times; {{ $item['quantity'] }}</li>
-                @endforeach
-            </ul>
-            @if ($order['status'] === 'pending')
-                <form method="POST" action="{{ route('seller.orders.update', $id) }}" class="seller-order-actions">
-                    @csrf
-                    <button class="button button-dark" type="submit" name="status" value="accepted">ACCEPT</button>
-                    <button class="button" type="submit" name="status" value="rejected">REJECT</button>
-                </form>
-            @endif
-        </article>
-    @empty
-        <p>No orders yet. Customer ordering is not available yet.</p>
-    @endforelse
-@endsection
+        </aside>
+
+        <div class="seller-main">
+            <header class="seller-topbar">
+                <div><span class="seller-topbar-label">SELLER SPACE</span><span class="seller-topbar-divider">/</span> ORDERS</div>
+                <div class="seller-topbar-account">
+                    <span>{{ auth()->user()->name }}</span>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit">LOG OUT <span aria-hidden="true">↗</span></button>
+                    </form>
+                </div>
+            </header>
+
+            <main class="seller-content">
+                <div class="seller-page-heading">
+                    <div>
+                        <div class="eyebrow"><span class="dot"></span> YOUR STORE AT A GLANCE</div>
+                        <h1>Order <em>dashboard.</em></h1>
+                        <p>Keep track of your orders and respond to new requests.</p>
+                    </div>
+                    <a class="seller-store-link" href="{{ route('home') }}">VIEW STOREFRONT <span aria-hidden="true">↗</span></a>
+                </div>
+
+                @if (session('success'))
+                    <p class="seller-notice seller-notice-success" role="status">{{ session('success') }}</p>
+                @endif
+                @if (session('error'))
+                    <p class="seller-notice seller-notice-error" role="alert">{{ session('error') }}</p>
+                @endif
+
+                <section class="seller-stats" aria-label="Order summary">
+                    <div class="seller-stat seller-stat-featured"><span>Total orders</span><strong>{{ count($orders) }}</strong><small>ALL ORDERS</small></div>
+                    <div class="seller-stat"><span>Pending</span><strong>{{ $statusCounts->get('pending', 0) }}</strong><small>AWAITING RESPONSE</small></div>
+                    <div class="seller-stat"><span>Accepted</span><strong>{{ $statusCounts->get('accepted', 0) }}</strong><small>CONFIRMED</small></div>
+                    <div class="seller-stat"><span>Rejected</span><strong>{{ $statusCounts->get('rejected', 0) }}</strong><small>NOT ACCEPTED</small></div>
+                </section>
+
+                <section class="seller-orders" aria-labelledby="seller-orders-heading">
+                    <div class="seller-section-heading">
+                        <div><div class="eyebrow"><span class="dot"></span> THE ORDER DESK</div><h2 id="seller-orders-heading">Your orders<span>.</span></h2></div>
+                        <span class="seller-order-count">{{ count($orders) }} {{ count($orders) === 1 ? 'ORDER' : 'ORDERS' }}</span>
+                    </div>
+
+                    @forelse ($orders as $id => $order)
+                        <article class="seller-order">
+                            <div class="seller-order-heading">
+                                <div><span class="seller-field-label">ORDER</span><h3>{{ $id }}</h3></div>
+                                <span class="seller-status seller-status-{{ $order['status'] }}"><span aria-hidden="true">●</span> {{ ucfirst($order['status']) }}</span>
+                            </div>
+                            <div class="seller-order-details">
+                                <div><span class="seller-field-label">CUSTOMER</span><p>{{ $order['customer_name'] }}</p></div>
+                                <div><span class="seller-field-label">ITEMS</span>
+                                    <ul>
+                                        @foreach ($order['items'] as $item)
+                                            <li>{{ $item['name'] }} &times; {{ $item['quantity'] }}</li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            </div>
+                            @if ($order['status'] === 'pending')
+                                <form method="POST" action="{{ route('seller.orders.update', $id) }}" class="seller-order-actions">
+                                    @csrf
+                                    <button class="seller-action-accept" type="submit" name="status" value="accepted">ACCEPT <span aria-hidden="true">↗</span></button>
+                                    <button class="seller-action-reject" type="submit" name="status" value="rejected">REJECT</button>
+                                </form>
+                            @endif
+                        </article>
+                    @empty
+                        <div class="seller-empty">
+                            <div class="seller-empty-icon" aria-hidden="true">✳</div>
+                            <h3>No orders yet.</h3>
+                            <p>Customer ordering is not available yet. Orders will appear here once it is added.</p>
+                        </div>
+                    @endforelse
+                </section>
+                <footer class="seller-footer"><span>© {{ date('Y') }} GENIC. ALL GOOD THINGS.</span><span>GOOD CLOTHES. GOOD ENERGY. ✳</span></footer>
+            </main>
+        </div>
+    </div>
+</body>
+</html>
