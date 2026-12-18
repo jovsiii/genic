@@ -72,7 +72,7 @@
                     ['name' => 'The Everyday Shorts', 'category' => 'shorts', 'description' => 'Comfortable from morning to evening.', 'image_url' => null, 'label' => 'SHORTS'],
                     ['name' => 'The Cargo Shorts', 'category' => 'cargo-shorts', 'description' => 'A practical favorite for days out.', 'image_url' => null, 'label' => 'CARGO SHORTS'],
                 ];
-                $products = array_merge($featuredProducts, $sellerProducts);
+                $products = array_merge($featuredProducts, array_map(fn ($product) => [...$product, 'seller_item' => true], $sellerProducts));
             @endphp
             <div class="section-heading">
                 <div>
@@ -100,7 +100,7 @@
                     <article class="product-card" data-category="{{ $product['category'] }}">
                         <div class="product-image">
                             @if ($product['image_url'])
-                                <img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
+                                <img @if ($product['seller_item'] ?? false) class="seller-product-photo" @endif src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
                             @else
                                 <div class="product-placeholder">IMAGE COMING SOON</div>
                             @endif

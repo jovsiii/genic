@@ -157,7 +157,7 @@ class SellerItemControllerTest extends TestCase
         $this->assertSame($url, array_values($saved)[0]['image_url']);
         $this->get(route('home'))->assertOk()
             ->assertSee('Picture Tee')
-            ->assertSee('src="'.$url.'"', false);
+            ->assertSee('class="seller-product-photo"  src="'.$url.'"', false);
 
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && $request->hasHeader('Authorization', 'Basic '.base64_encode('test-key:test-secret'))
