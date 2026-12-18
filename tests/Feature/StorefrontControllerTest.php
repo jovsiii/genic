@@ -22,7 +22,7 @@ class StorefrontControllerTest extends TestCase
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->get(route('home'))->assertOk()
-            ->assertSee('ALL PIECES <span>07</span>', false)
+            ->assertSee('>ALL PIECES</button>', false)
             ->assertSee('The Weekend Jacket')
             ->assertSee('data-category="jackets"', false)
             ->assertSee('JACKETS');

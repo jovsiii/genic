@@ -84,7 +84,7 @@
 
             <div class="collection-bar">
                 <div class="filters" role="group" aria-label="Filter collection">
-                    <button class="filter active" type="button" data-filter="all" aria-pressed="true">ALL PIECES <span>{{ str_pad((string) count($products), 2, '0', STR_PAD_LEFT) }}</span></button>
+                    <button class="filter active" type="button" data-filter="all" aria-pressed="true">ALL PIECES</button>
                     <button class="filter" type="button" data-filter="tshirts" aria-pressed="false">T-SHIRTS</button>
                     <button class="filter" type="button" data-filter="longsleeve" aria-pressed="false">LONGSLEEVE</button>
                     <button class="filter" type="button" data-filter="jackets" aria-pressed="false">JACKETS</button>
