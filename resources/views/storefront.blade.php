@@ -28,7 +28,7 @@
             @else
                 <span class="account-greeting">HI, {{ auth()->user()->name }}</span>
                 @can('manage-seller-orders')
-                    <a href="{{ route('seller.orders.index') }}">SELLER ORDERS</a>
+                    <a href="{{ route('seller.orders.index') }}">SELLER SPACE</a>
                 @endcan
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
@@ -63,6 +63,17 @@
         </div>
 
         <section class="collection section-wrap" id="collection" aria-labelledby="collection-title">
+            @php
+                $featuredProducts = [
+                    ['name' => 'The Everyday Tee', 'category' => 'tshirts', 'description' => 'The one that goes with everything.', 'image_url' => 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80', 'label' => 'T-SHIRTS'],
+                    ['name' => 'The Longsleeve', 'category' => 'longsleeve', 'description' => 'An easy layer for every day.', 'image_url' => 'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=800&q=80', 'label' => 'LONGSLEEVE'],
+                    ['name' => 'The Go-To Jacket', 'category' => 'jackets', 'description' => 'A little extra for wherever you go.', 'image_url' => 'https://images.unsplash.com/photo-1544923246-77307dd654cb?auto=format&fit=crop&w=800&q=80', 'label' => 'JACKETS'],
+                    ['name' => 'The Denim Jorts', 'category' => 'jorts', 'description' => 'Denim made for easy days.', 'image_url' => null, 'label' => 'JORTS'],
+                    ['name' => 'The Everyday Shorts', 'category' => 'shorts', 'description' => 'Comfortable from morning to evening.', 'image_url' => null, 'label' => 'SHORTS'],
+                    ['name' => 'The Cargo Shorts', 'category' => 'cargo-shorts', 'description' => 'A practical favorite for days out.', 'image_url' => null, 'label' => 'CARGO SHORTS'],
+                ];
+                $products = array_merge($featuredProducts, $sellerProducts);
+            @endphp
             <div class="section-heading">
                 <div>
                     <div class="eyebrow"><span class="dot"></span> THE GOOD STUFF</div>
@@ -73,7 +84,7 @@
 
             <div class="collection-bar">
                 <div class="filters" role="group" aria-label="Filter collection">
-                    <button class="filter active" type="button" data-filter="all" aria-pressed="true">ALL PIECES <span>06</span></button>
+                    <button class="filter active" type="button" data-filter="all" aria-pressed="true">ALL PIECES <span>{{ str_pad((string) count($products), 2, '0', STR_PAD_LEFT) }}</span></button>
                     <button class="filter" type="button" data-filter="tshirts" aria-pressed="false">T-SHIRTS</button>
                     <button class="filter" type="button" data-filter="longsleeve" aria-pressed="false">LONGSLEEVE</button>
                     <button class="filter" type="button" data-filter="jackets" aria-pressed="false">JACKETS</button>
@@ -84,22 +95,12 @@
                 <span class="collection-label">THE EVERYDAY EDIT / 001</span>
             </div>
 
-            @php
-                $products = [
-                    ['name' => 'The Everyday Tee', 'category' => 'tshirts', 'description' => 'The one that goes with everything.', 'image' => 'photo-1521572163474-6864f9cf17ab', 'label' => 'T-SHIRTS'],
-                    ['name' => 'The Longsleeve', 'category' => 'longsleeve', 'description' => 'An easy layer for every day.', 'image' => 'photo-1598033129183-c4f50c736f10', 'label' => 'LONGSLEEVE'],
-                    ['name' => 'The Go-To Jacket', 'category' => 'jackets', 'description' => 'A little extra for wherever you go.', 'image' => 'photo-1544923246-77307dd654cb', 'label' => 'JACKETS'],
-                    ['name' => 'The Denim Jorts', 'category' => 'jorts', 'description' => 'Denim made for easy days.', 'image' => null, 'label' => 'JORTS'],
-                    ['name' => 'The Everyday Shorts', 'category' => 'shorts', 'description' => 'Comfortable from morning to evening.', 'image' => null, 'label' => 'SHORTS'],
-                    ['name' => 'The Cargo Shorts', 'category' => 'cargo-shorts', 'description' => 'A practical favorite for days out.', 'image' => null, 'label' => 'CARGO SHORTS'],
-                ];
-            @endphp
             <div class="product-grid">
                 @foreach ($products as $product)
                     <article class="product-card" data-category="{{ $product['category'] }}">
                         <div class="product-image">
-                            @if ($product['image'])
-                                <img src="https://images.unsplash.com/{{ $product['image'] }}?auto=format&fit=crop&w=800&q=80" alt="{{ $product['name'] }}" loading="lazy">
+                            @if ($product['image_url'])
+                                <img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
                             @else
                                 <div class="product-placeholder">IMAGE COMING SOON</div>
                             @endif

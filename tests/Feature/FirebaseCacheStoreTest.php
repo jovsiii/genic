@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\FirebaseDatabase;
+use App\ProductCatalog;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -74,6 +75,9 @@ class FirebaseCacheStoreTest extends TestCase
         $cookie = $response->getCookie(config('session.cookie'))->getValue();
         Auth::forgetGuards();
         Session::forgetDrivers();
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->once()->andReturn([]);
+        $this->app->instance(ProductCatalog::class, $catalog);
         $this->withCookie(config('session.cookie'), $cookie)
             ->get('/')->assertOk()->assertSee('HI, Alex');
         $this->post('/logout')->assertRedirect('/');

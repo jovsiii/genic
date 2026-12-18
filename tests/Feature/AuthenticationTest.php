@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\ProductCatalog;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Mockery;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -43,6 +45,7 @@ class AuthenticationTest extends TestCase
         $this->assertSame('alex@example.com', $user->email);
         $this->assertFalse(Hash::check('password123', $user->password));
         $this->assertAuthenticatedAs($user);
+        $this->mockEmptyProductCatalog();
         $this->get('/')->assertSee('HI, Alex')->assertSee('LOG OUT');
         Http::assertSent(fn ($request) => $request['email'] === 'alex@example.com' && $request['password'] === 'password123');
     }
@@ -196,12 +199,20 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create(['firebase_uid' => null]);
 
+        $this->mockEmptyProductCatalog();
         $this->actingAs($user)->get('/')
             ->assertOk()
             ->assertSee('LOG IN')
             ->assertDontSee('LOG OUT');
 
         $this->assertGuest();
+    }
+
+    private function mockEmptyProductCatalog(): void
+    {
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->andReturn([]);
+        $this->app->instance(ProductCatalog::class, $catalog);
     }
 
     public function test_missing_firebase_configuration_is_reported_to_the_user(): void

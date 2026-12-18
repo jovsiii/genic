@@ -19,6 +19,7 @@
             <div class="seller-sidebar-label">SELLER SPACE <span>✳</span></div>
             <nav aria-label="Seller navigation" class="seller-nav">
                 <a class="seller-nav-current" href="{{ route('seller.orders.index') }}" aria-current="page"><span aria-hidden="true">▦</span> Orders <span>↗</span></a>
+                <a href="{{ route('seller.items.index') }}"><span aria-hidden="true">＋</span> Items</a>
                 <a href="{{ route('home') }}"><span aria-hidden="true">↗</span> View storefront</a>
             </nav>
             <div class="seller-sidebar-footer">

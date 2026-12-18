@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\ProductCatalog;
 use App\Providers\AppServiceProvider;
+use Mockery;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
     public function test_the_storefront_shows_the_collection_and_navigation(): void
     {
+        $this->mockEmptyProductCatalog();
+
         $response = $this->get('/');
 
         $response->assertOk()
@@ -27,6 +30,7 @@ class ExampleTest extends TestCase
 
     public function test_storefront_assets_use_https_in_production(): void
     {
+        $this->mockEmptyProductCatalog();
         $this->app['env'] = 'production';
         $this->app->getProvider(AppServiceProvider::class)->boot();
 
@@ -39,6 +43,7 @@ class ExampleTest extends TestCase
 
     public function test_storefront_assets_use_https_for_forwarded_https_requests(): void
     {
+        $this->mockEmptyProductCatalog();
         config(['app.url' => 'http://genic-nu.vercel.app']);
 
         $response = $this->withHeader('X-Forwarded-Proto', 'https')->get('http://genic-nu.vercel.app/');
@@ -48,5 +53,12 @@ class ExampleTest extends TestCase
             ->assertSee('src="https://genic-nu.vercel.app/js/storefront.js"', false)
             ->assertSee('href="https://genic-nu.vercel.app/login"', false)
             ->assertSee('href="https://genic-nu.vercel.app/register"', false);
+    }
+
+    private function mockEmptyProductCatalog(): void
+    {
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->andReturn([]);
+        $this->app->instance(ProductCatalog::class, $catalog);
     }
 }

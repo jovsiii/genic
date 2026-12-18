@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\FirebaseDatabase;
 use App\FirebaseUserProvider;
+use App\ProductCatalog;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -39,6 +40,9 @@ class FirebaseRealtimeAuthenticationTest extends TestCase
         ])->assertRedirect('/');
 
         $this->assertAuthenticated();
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->once()->andReturn([]);
+        $this->app->instance(ProductCatalog::class, $catalog);
         $this->get('/')->assertOk()->assertSee('HI, Alex');
         Event::assertDispatched(Registered::class);
         Http::assertSentCount(1);
