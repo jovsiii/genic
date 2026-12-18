@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\FirebaseStorage;
+use App\CloudinaryStorage;
 use App\ProductCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +22,7 @@ class SellerItemController extends Controller
         ]);
     }
 
-    public function store(Request $request, ProductCatalog $catalog, FirebaseStorage $storage): RedirectResponse
+    public function store(Request $request, ProductCatalog $catalog, CloudinaryStorage $storage): RedirectResponse
     {
         $product = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -38,15 +38,14 @@ class SellerItemController extends Controller
         $imageId = null;
         if ($image !== null) {
             $imageId = (string) Str::uuid();
-            $storage->uploadProductImage($imageId, $image);
-            $product['image_url'] = route('product-images.show', $imageId, absolute: false);
+            $product['image_url'] = $storage->uploadProductImage($imageId, $image);
         }
 
         try {
             $catalog->create($product);
         } catch (Throwable $exception) {
             if ($imageId !== null) {
-                Log::warning('A product image may need cleanup after the product save failed.', ['image_id' => $imageId]);
+                Log::warning('A Cloudinary product image may need cleanup after the product save failed.', ['image_id' => $imageId]);
             }
 
             throw $exception;

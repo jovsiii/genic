@@ -37,12 +37,14 @@ The seller page reads Realtime Database `orders/{order_id}` records containing `
 
 ## Seller item pictures
 
-The seller can upload a JPG, PNG, or WebP picture up to 2 MB, or provide an HTTPS image URL. To enable uploads, create a Firebase Storage bucket and set `FIREBASE_STORAGE_BUCKET` to its bucket name (without `gs://`). Grant the configured Firebase service account `storage.objects.create` and `storage.objects.get` permissions on that bucket. The bucket does not need public access: the application serves uploaded product images through its own public image route. Configure PHP's `upload_max_filesize` and `post_max_size` to permit 2 MB uploads.
+The seller can upload a JPG, PNG, or WebP picture up to 2 MB, or provide an HTTPS image URL. To enable uploads, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` using the Cloudinary account's API credentials. Keep the API secret server-side and never commit it. Configure PHP's `upload_max_filesize` and `post_max_size` to permit 2 MB uploads.
 
-Products are saved in Realtime Database and pictures in Firebase Storage. If saving a product fails after its picture was uploaded, the application logs the picture ID for possible cleanup; check whether the product was saved before deleting the corresponding `product-images/{id}` object.
+Products are saved in Realtime Database and new pictures in Cloudinary, where they are publicly accessible. If saving a product fails after its picture was uploaded, the application logs the picture ID for possible cleanup; check whether the product was saved before deleting the corresponding Cloudinary `product-images/{id}` asset.
+
+Existing product pictures stored in Firebase remain available through the application image route. For those pictures, keep `FIREBASE_STORAGE_BUCKET` set to the bucket name (without `gs://`) and grant the Firebase service account `storage.objects.get` permission on that bucket.
 
 ## Vercel deployment
 
-The Vercel container configuration runs Laravel rather than the Vite asset build. Configure a stable production `APP_KEY`, `APP_URL`, the Firebase settings above, and the service-account JSON as a sensitive environment variable in Vercel. A local file path is not available in the deployed container. Never commit production credentials. Deploy configuration and code together; the Firebase-backed mode does not require SQL migrations.
+The Vercel container configuration runs Laravel rather than the Vite asset build. Configure a stable production `APP_KEY`, `APP_URL`, the Firebase and Cloudinary settings above, and the service-account JSON and Cloudinary API secret as sensitive environment variables in Vercel. A local file path is not available in the deployed container. Never commit production credentials. Deploy configuration and code together; the Firebase-backed mode does not require SQL migrations.
 
 Run the feature tests with `php artisan test`.

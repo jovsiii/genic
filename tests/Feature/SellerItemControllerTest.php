@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\CloudinaryStorage;
 use App\FirebaseDatabase;
-use App\FirebaseStorage;
 use Illuminate\Auth\GenericUser;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Mockery;
-use RuntimeException;
 use Tests\TestCase;
 
 class SellerItemControllerTest extends TestCase
@@ -129,17 +130,12 @@ class SellerItemControllerTest extends TestCase
     public function test_owner_can_upload_a_picture_and_see_it_on_the_storefront(): void
     {
         $this->asOwner();
+        $this->configureCloudinary();
+        Http::preventStrayRequests();
+        $url = 'https://res.cloudinary.com/test-cloud/image/upload/product-images/example.png';
+        Http::fake(['https://api.cloudinary.com/v1_1/test-cloud/image/upload' => Http::response(['secure_url' => $url])]);
         $image = UploadedFile::fake()->createWithContent('tee.png', 'image data');
         $saved = [];
-        $imageId = null;
-        $storage = Mockery::mock(FirebaseStorage::class);
-        $storage->shouldReceive('uploadProductImage')->once()
-            ->withArgs(function (string $id, UploadedFile $file) use (&$imageId, $image): bool {
-                $imageId = $id;
-
-                return $file === $image && Str::isUuid($id);
-            });
-        $this->app->instance(FirebaseStorage::class, $storage);
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('put')->once()->andReturnUsing(function (string $path, array $product) use (&$saved): bool {
             $saved[substr($path, strlen('products/'))] = $product;
@@ -158,19 +154,25 @@ class SellerItemControllerTest extends TestCase
             'image' => $image,
         ])->assertRedirect(route('seller.items.index'))->assertSessionHas('success');
 
-        $this->assertIsString($imageId);
-        $this->assertSame('/product-images/'.$imageId, array_values($saved)[0]['image_url']);
+        $this->assertSame($url, array_values($saved)[0]['image_url']);
         $this->get(route('home'))->assertOk()
             ->assertSee('Picture Tee')
-            ->assertSee('src="/product-images/'.$imageId.'"', false);
+            ->assertSee('src="'.$url.'"', false);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && $request->hasHeader('Authorization', 'Basic '.base64_encode('test-key:test-secret'))
+            && $request->hasFile('file', 'image data', 'product-image')
+            && collect($request->data())->contains(fn (array $part): bool => $part['name'] === 'public_id'
+                && str_starts_with($part['contents'], 'product-images/')
+                && Str::isUuid(substr($part['contents'], strlen('product-images/')))));
     }
 
     public function test_an_image_and_url_cannot_both_be_supplied(): void
     {
         $this->asOwner();
-        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage = Mockery::mock(CloudinaryStorage::class);
         $storage->shouldNotReceive('uploadProductImage');
-        $this->app->instance(FirebaseStorage::class, $storage);
+        $this->app->instance(CloudinaryStorage::class, $storage);
 
         $this->post(route('seller.items.store'), [
             'name' => 'Tee',
@@ -184,9 +186,9 @@ class SellerItemControllerTest extends TestCase
     public function test_a_failed_picture_upload_does_not_save_the_item(): void
     {
         $this->asOwner();
-        $storage = Mockery::mock(FirebaseStorage::class);
-        $storage->shouldReceive('uploadProductImage')->once()->andThrow(new RuntimeException('Upload failed.'));
-        $this->app->instance(FirebaseStorage::class, $storage);
+        $this->configureCloudinary();
+        Http::preventStrayRequests();
+        Http::fake(['https://api.cloudinary.com/v1_1/test-cloud/image/upload' => Http::response([], 401)]);
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
@@ -197,14 +199,52 @@ class SellerItemControllerTest extends TestCase
             'description' => 'A tee.',
             'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
         ])->assertInternalServerError();
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_missing_cloudinary_configuration_does_not_save_the_item(): void
+    {
+        $this->asOwner();
+        config(['services.cloudinary.cloud_name' => null]);
+        Http::preventStrayRequests();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Tee',
+            'category' => 'tshirts',
+            'description' => 'A tee.',
+            'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
+        ])->assertInternalServerError();
+        Http::assertNothingSent();
+    }
+
+    public function test_an_invalid_cloudinary_image_url_does_not_save_the_item(): void
+    {
+        $this->asOwner();
+        $this->configureCloudinary();
+        Http::preventStrayRequests();
+        Http::fake(['https://api.cloudinary.com/v1_1/test-cloud/image/upload' => Http::response(['secure_url' => 'http://example.com/image.png'])]);
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Tee',
+            'category' => 'tshirts',
+            'description' => 'A tee.',
+            'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
+        ])->assertInternalServerError();
+        Http::assertSentCount(1);
     }
 
     public function test_unsupported_or_oversized_pictures_are_rejected(): void
     {
         $this->asOwner();
-        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage = Mockery::mock(CloudinaryStorage::class);
         $storage->shouldNotReceive('uploadProductImage');
-        $this->app->instance(FirebaseStorage::class, $storage);
+        $this->app->instance(CloudinaryStorage::class, $storage);
         $details = ['name' => 'Tee', 'category' => 'tshirts', 'description' => 'A tee.'];
 
         $this->post(route('seller.items.store'), $details + [
@@ -218,9 +258,9 @@ class SellerItemControllerTest extends TestCase
     public function test_a_text_file_disguised_as_a_picture_is_rejected(): void
     {
         $this->asOwner();
-        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage = Mockery::mock(CloudinaryStorage::class);
         $storage->shouldNotReceive('uploadProductImage');
-        $this->app->instance(FirebaseStorage::class, $storage);
+        $this->app->instance(CloudinaryStorage::class, $storage);
         $file = UploadedFile::fake()->createWithContent('fake.png', 'not an image');
         $disguisedFile = new UploadedFile($file->getRealPath(), 'fake.png', 'image/png', null, true);
 
@@ -242,6 +282,15 @@ class SellerItemControllerTest extends TestCase
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->get(route('seller.items.index'))->assertOk()->assertSee('No Picture')->assertSee('IMAGE COMING SOON');
+    }
+
+    private function configureCloudinary(): void
+    {
+        config([
+            'services.cloudinary.cloud_name' => 'test-cloud',
+            'services.cloudinary.api_key' => 'test-key',
+            'services.cloudinary.api_secret' => 'test-secret',
+        ]);
     }
 
     private function asOwner(): void
