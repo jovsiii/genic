@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\FirebaseCacheStore;
 use App\FirebaseDatabase;
+use App\FirebaseServiceAccount;
 use App\FirebaseUserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Session\CacheBasedSessionHandler;
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(FirebaseServiceAccount::class);
         $this->app->singleton(FirebaseDatabase::class);
         $this->app->singleton(FirebaseUserProvider::class);
     }

@@ -56,7 +56,7 @@
                         <div><div class="eyebrow"><span class="dot"></span> NEW PIECE</div><h2 id="seller-add-item-heading">Item details<span>.</span></h2></div>
                     </div>
 
-                    <form method="POST" action="{{ route('seller.items.store') }}" class="seller-item-form">
+                    <form method="POST" action="{{ route('seller.items.store') }}" enctype="multipart/form-data" class="seller-item-form">
                         @csrf
                         <div class="seller-item-field">
                             <label for="name">ITEM NAME</label>
@@ -76,6 +76,12 @@
                             <label for="description">DESCRIPTION</label>
                             <textarea id="description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="description-error" @enderror>{{ old('description') }}</textarea>
                             @error('description') <p class="field-error" id="description-error" role="alert">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="seller-item-field seller-item-field-wide">
+                            <label for="image">UPLOAD PICTURE <span>(OPTIONAL, JPG, PNG OR WEBP; MAX 2 MB)</span></label>
+                            <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-invalid="{{ $errors->has('image') ? 'true' : 'false' }}" aria-describedby="image-help @error('image') image-error @enderror">
+                            <p class="field-help" id="image-help">Upload a picture or enter an image URL below, not both.</p>
+                            @error('image') <p class="field-error" id="image-error" role="alert">{{ $message }}</p> @enderror
                         </div>
                         <div class="seller-item-field seller-item-field-wide">
                             <label for="image_url">IMAGE URL <span>(OPTIONAL, HTTPS ONLY)</span></label>

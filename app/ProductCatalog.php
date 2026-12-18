@@ -35,10 +35,10 @@ class ProductCatalog
                 || ! is_string($product['category'] ?? null)
                 || ! array_key_exists($product['category'], self::CATEGORIES)
                 || ! is_string($product['description'] ?? null)
-                || ! array_key_exists('image_url', $product)
                 || ! (is_string($product['image_url'] ?? null) || ($product['image_url'] ?? null) === null)) {
                 throw new RuntimeException('Firebase product data is invalid.');
             }
+            $products[$id]['image_url'] = $product['image_url'] ?? null;
         }
 
         return $products;

@@ -35,6 +35,12 @@ Set `FIREBASE_SELLER_UID` to the store owner's Firebase Authentication UID and u
 
 The seller page reads Realtime Database `orders/{order_id}` records containing `customer_name` (string), `items` (list of objects with `name` and positive integer `quantity`), and `status` (`pending`, `accepted`, or `rejected`). Order IDs must contain only letters, numbers, underscores, or hyphens. The owner can accept or reject a pending order once; updates use conditional writes to prevent conflicting decisions.
 
+## Seller item pictures
+
+The seller can upload a JPG, PNG, or WebP picture up to 2 MB, or provide an HTTPS image URL. To enable uploads, create a Firebase Storage bucket and set `FIREBASE_STORAGE_BUCKET` to its bucket name (without `gs://`). Grant the configured Firebase service account `storage.objects.create` and `storage.objects.get` permissions on that bucket. The bucket does not need public access: the application serves uploaded product images through its own public image route. Configure PHP's `upload_max_filesize` and `post_max_size` to permit 2 MB uploads.
+
+Products are saved in Realtime Database and pictures in Firebase Storage. If saving a product fails after its picture was uploaded, the application logs the picture ID for possible cleanup; check whether the product was saved before deleting the corresponding `product-images/{id}` object.
+
 ## Vercel deployment
 
 The Vercel container configuration runs Laravel rather than the Vite asset build. Configure a stable production `APP_KEY`, `APP_URL`, the Firebase settings above, and the service-account JSON as a sensitive environment variable in Vercel. A local file path is not available in the deployed container. Never commit production credentials. Deploy configuration and code together; the Firebase-backed mode does not require SQL migrations.
