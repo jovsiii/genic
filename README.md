@@ -29,6 +29,12 @@ Existing SQL accounts and sessions are not migrated to Realtime Database. Fireba
 
 Laravel sessions are independent of Firebase after login. Disabling a Firebase user blocks future logins but does not revoke existing Laravel sessions or remember-me cookies. Password reset and email verification are not implemented. Expired Firebase cache and session entries are ignored on access; Realtime Database does not automatically delete entries that are never accessed again.
 
+## Seller orders
+
+Set `FIREBASE_SELLER_UID` to the store owner's Firebase Authentication UID and use the Firebase user provider to enable the owner-only seller orders page. Find the UID in Firebase Authentication; do not use an email address. Other accounts cannot access the page. Customer checkout is not implemented, so the page remains empty until an ordering flow is added.
+
+The seller page reads Realtime Database `orders/{order_id}` records containing `customer_name` (string), `items` (list of objects with `name` and positive integer `quantity`), and `status` (`pending`, `accepted`, or `rejected`). Order IDs must contain only letters, numbers, underscores, or hyphens. The owner can accept or reject a pending order once; updates use conditional writes to prevent conflicting decisions.
+
 ## Vercel deployment
 
 The Vercel container configuration runs Laravel rather than the Vite asset build. Configure a stable production `APP_KEY`, `APP_URL`, the Firebase settings above, and the service-account JSON as a sensitive environment variable in Vercel. A local file path is not available in the deployed container. Never commit production credentials. Deploy configuration and code together; the Firebase-backed mode does not require SQL migrations.

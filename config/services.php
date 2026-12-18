@@ -27,6 +27,7 @@ return [
         'database_url' => env('FIREBASE_DATABASE_URL'),
         'service_account_path' => env('FIREBASE_SERVICE_ACCOUNT_PATH'),
         'service_account_json' => env('FIREBASE_SERVICE_ACCOUNT_JSON'),
+        'seller_uid' => env('FIREBASE_SELLER_UID'),
     ],
 
     'ses' => [

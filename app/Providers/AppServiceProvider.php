@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\FirebaseCacheStore;
 use App\FirebaseDatabase;
 use App\FirebaseUserProvider;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Session\CacheBasedSessionHandler;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -34,6 +36,14 @@ class AppServiceProvider extends ServiceProvider
             $app['config']['session.lifetime'],
         ));
         Auth::provider('firebase', fn ($app) => $app->make(FirebaseUserProvider::class));
+        Gate::define('manage-seller-orders', function (Authenticatable $user): bool {
+            $sellerUid = config('services.firebase.seller_uid');
+            $uid = $user->getAuthIdentifier();
+
+            return config('auth.providers.users.driver') === 'firebase'
+                && is_string($sellerUid) && $sellerUid !== ''
+                && is_string($uid) && hash_equals($sellerUid, $uid);
+        });
 
         if ($this->app->isProduction()) {
             URL::forceHttps();

@@ -52,6 +52,14 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .button{display:inline-flex;align-items:center;justify-content:space-between;gap:46px;min-height:53px;padding:0 19px;font-size:10px;font-weight:700;letter-spacing:.08em}
 .button-dark{background:var(--lime);color:#171b14;margin-top:31px}
 .button-dark:hover{background:#ddf0ac}
+.seller-order{border-top:1px solid #d5d9d1;padding:22px 0}
+.seller-order-heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.seller-order-heading h2{font-size:18px;overflow-wrap:anywhere}
+.seller-order-heading strong{font-size:11px;text-transform:uppercase}
+.seller-order p,.seller-order ul{margin:12px 0;font-size:14px}
+.seller-order ul{padding-left:20px}
+.seller-order-actions{display:flex;gap:10px;flex-wrap:wrap}
+.seller-order-actions .button{margin:0;border:1px solid var(--ink);cursor:pointer}
 .button span{font-size:16px}
 .hero-note{display:flex;gap:11px;align-items:center;margin-top:65px;font-size:9px;line-height:1.5;letter-spacing:.08em}
 .hero-note strong{font-weight:700}

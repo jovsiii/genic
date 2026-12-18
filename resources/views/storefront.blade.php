@@ -27,6 +27,9 @@
                 <a href="{{ route('register') }}">REGISTER <span aria-hidden="true">↗</span></a>
             @else
                 <span class="account-greeting">HI, {{ auth()->user()->name }}</span>
+                @can('manage-seller-orders')
+                    <a href="{{ route('seller.orders.index') }}">SELLER ORDERS</a>
+                @endcan
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit">LOG OUT <span aria-hidden="true">↗</span></button>
