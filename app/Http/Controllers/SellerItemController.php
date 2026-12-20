@@ -9,30 +9,46 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Throwable;
 
 class SellerItemController extends Controller
 {
     public function index(ProductCatalog $catalog): View
     {
+        $products = $catalog->all();
+
         return view('seller.items', [
-            'products' => $catalog->all(),
-            'categories' => ProductCatalog::CATEGORIES,
+            'products' => $products,
+            'categories' => $catalog->categories(),
+            'newCategoryOption' => ProductCatalog::NEW_CATEGORY_OPTION,
         ]);
     }
 
     public function store(Request $request, ProductCatalog $catalog, CloudinaryStorage $storage): RedirectResponse
     {
+        $categories = $catalog->categories();
         $product = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', 'string', Rule::in(array_keys(ProductCatalog::CATEGORIES))],
+            'category' => ['required', 'string', Rule::in([...array_keys($categories), ProductCatalog::NEW_CATEGORY_OPTION])],
+            'new_category' => ['exclude_unless:category,'.ProductCatalog::NEW_CATEGORY_OPTION, 'required', 'string', 'max:50'],
             'description' => ['required', 'string', 'max:500'],
             'image_url' => ['nullable', 'url:https', 'max:2048'],
             'images' => ['nullable', 'array', 'prohibits:image_url'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
+        if ($product['category'] === ProductCatalog::NEW_CATEGORY_OPTION) {
+            try {
+                $product['category'] = $catalog->createCategory($product['new_category']);
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages(['new_category' => $exception->getMessage()]);
+            }
+        }
+
+        unset($product['new_category']);
         $images = $product['images'] ?? [];
         unset($product['images']);
         $product['image_urls'] = [];

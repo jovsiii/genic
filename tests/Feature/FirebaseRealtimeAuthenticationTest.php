@@ -41,6 +41,7 @@ class FirebaseRealtimeAuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('categories')->once()->andReturn(ProductCatalog::CATEGORIES);
         $catalog->shouldReceive('all')->once()->andReturn([]);
         $this->app->instance(ProductCatalog::class, $catalog);
         $this->get('/')->assertOk()->assertSee('HI, Alex');

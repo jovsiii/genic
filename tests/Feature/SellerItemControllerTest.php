@@ -32,6 +32,7 @@ class SellerItemControllerTest extends TestCase
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldReceive('get')->once()->with('products')->andReturn([
             'item1' => [
                 'name' => '<script>alert(1)</script>',
@@ -50,6 +51,9 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertSee('name="category"', false)
+            ->assertSee('value="__new_category__"', false)
+            ->assertSee('ADD A CATEGORY')
+            ->assertSee('name="new_category"', false)
             ->assertSee('A soft everyday tee.');
     }
 
@@ -59,6 +63,7 @@ class SellerItemControllerTest extends TestCase
         $savedPath = null;
         $savedProduct = null;
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldReceive('put')->once()
             ->withArgs(function (string $path, mixed $product, ?string $etag = null) use (&$savedPath, &$savedProduct): bool {
                 $savedPath = $path;
@@ -92,6 +97,7 @@ class SellerItemControllerTest extends TestCase
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -106,6 +112,7 @@ class SellerItemControllerTest extends TestCase
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -116,10 +123,117 @@ class SellerItemControllerTest extends TestCase
         ])->assertSessionHasErrors(['category' => 'The selected category is invalid.']);
     }
 
+    public function test_owner_can_create_a_shared_category_and_see_it_as_a_storefront_filter(): void
+    {
+        $this->asOwner();
+        $savedCategory = null;
+        $savedProduct = null;
+        $categoryKey = null;
+        $categoryList = [];
+        $categoryReads = 0;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->twice()->with('categories')->andReturnUsing(
+            function () use (&$categoryList, &$categoryReads): array {
+                if ($categoryReads++ === 0) {
+                    return [];
+                }
+
+                return $categoryList;
+            },
+        );
+        $database->shouldReceive('get')->once()->with('products')->andReturnUsing(
+            function () use (&$savedProduct): array {
+                return ['item1' => $savedProduct];
+            },
+        );
+        $database->shouldReceive('put')->twice()
+            ->withArgs(function (string $path, mixed $value, ?string $etag = null) use (&$categoryKey, &$categoryList, &$savedCategory, &$savedProduct): bool {
+                if (str_starts_with($path, 'categories/')) {
+                    $categoryKey = substr($path, strlen('categories/'));
+                    $savedCategory = $value;
+                    $categoryList[$categoryKey] = $value;
+
+                    return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $categoryKey) === 1
+                        && $value === 'Hoodies <script>alert(1)</script>'
+                        && $etag === null;
+                }
+
+                if (str_starts_with($path, 'products/')) {
+                    $savedProduct = $value;
+
+                    return $etag === null;
+                }
+
+                return false;
+            })
+            ->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Weekend Hoodie',
+            'category' => '__new_category__',
+            'new_category' => 'Hoodies <script>alert(1)</script>',
+            'description' => 'A soft weekend layer.',
+        ])->assertRedirect(route('seller.items.index'))
+            ->assertSessionHas('success', 'Item added to your store.');
+
+        $this->assertSame('Hoodies <script>alert(1)</script>', $savedCategory);
+        $this->assertSame($categoryKey, $savedProduct['category']);
+        $this->get(route('home'))->assertOk()
+            ->assertSee('data-filter="'.$categoryKey.'"', false)
+            ->assertSee('Hoodies &lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('Weekend Hoodie');
+    }
+
+    public function test_owner_can_reuse_a_saved_custom_category_for_another_item(): void
+    {
+        $this->asOwner();
+        $savedProduct = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn(['hoodies' => 'Hoodies']);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $product) use (&$savedProduct): bool {
+                $savedProduct = $product;
+
+                return str_starts_with($path, 'products/');
+            })
+            ->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Another Hoodie',
+            'category' => 'hoodies',
+            'description' => 'Another soft layer.',
+        ])->assertRedirect(route('seller.items.index'))
+            ->assertSessionHas('success', 'Item added to your store.');
+
+        $this->assertSame('hoodies', $savedProduct['category']);
+    }
+
+    public function test_owner_cannot_create_a_category_without_letters_or_numbers(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Weekend Hoodie',
+            'category' => '__new_category__',
+            'new_category' => '!!!',
+            'description' => 'A soft weekend layer.',
+        ])->assertSessionHasErrors([
+            'new_category' => 'Enter a category name containing letters or numbers.',
+        ]);
+    }
+
     public function test_item_creation_rejects_non_https_image_urls(): void
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -141,6 +255,7 @@ class SellerItemControllerTest extends TestCase
         $image = UploadedFile::fake()->createWithContent('tee.png', 'image data');
         $saved = [];
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->twice()->with('categories')->andReturn([], []);
         $database->shouldReceive('put')->once()->andReturnUsing(function (string $path, array $product) use (&$saved): bool {
             $saved[substr($path, strlen('products/'))] = $product;
 
@@ -187,6 +302,7 @@ class SellerItemControllerTest extends TestCase
             ->push(['secure_url' => $sideUrl]);
         $savedProduct = null;
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->twice()->with('categories')->andReturn([], []);
         $database->shouldReceive('put')->once()
             ->withArgs(function (string $path, array $product) use (&$savedProduct): bool {
                 $savedProduct = $product;
@@ -226,6 +342,10 @@ class SellerItemControllerTest extends TestCase
     public function test_an_image_and_url_cannot_both_be_supplied(): void
     {
         $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
         $storage = Mockery::mock(CloudinaryStorage::class);
         $storage->shouldNotReceive('uploadProductImage');
         $this->app->instance(CloudinaryStorage::class, $storage);
@@ -246,6 +366,7 @@ class SellerItemControllerTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['https://api.cloudinary.com/v1_1/test-cloud/image/upload' => Http::response([], 401)]);
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -268,6 +389,7 @@ class SellerItemControllerTest extends TestCase
             ->push([], 503);
         Log::spy();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -291,6 +413,7 @@ class SellerItemControllerTest extends TestCase
         config(['services.cloudinary.cloud_name' => null]);
         Http::preventStrayRequests();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -310,6 +433,7 @@ class SellerItemControllerTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['https://api.cloudinary.com/v1_1/test-cloud/image/upload' => Http::response(['secure_url' => 'http://example.com/image.png'])]);
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -329,6 +453,10 @@ class SellerItemControllerTest extends TestCase
         $storage->shouldNotReceive('uploadProductImage');
         $this->app->instance(CloudinaryStorage::class, $storage);
         $details = ['name' => 'Tee', 'category' => 'tshirts', 'description' => 'A tee.'];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->twice()->with('categories')->andReturn([], []);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->post(route('seller.items.store'), $details + [
             'images' => [UploadedFile::fake()->createWithContent('document.txt', 'not an image')],
@@ -344,6 +472,10 @@ class SellerItemControllerTest extends TestCase
         $storage = Mockery::mock(CloudinaryStorage::class);
         $storage->shouldNotReceive('uploadProductImage');
         $this->app->instance(CloudinaryStorage::class, $storage);
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
         $file = UploadedFile::fake()->createWithContent('fake.png', 'not an image');
         $disguisedFile = new UploadedFile($file->getRealPath(), 'fake.png', 'image/png', null, true);
 
@@ -359,6 +491,7 @@ class SellerItemControllerTest extends TestCase
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldReceive('get')->once()->with('products')->andReturn([
             'item1' => ['name' => 'No Picture', 'category' => 'tshirts', 'description' => 'A tee.'],
         ]);
@@ -371,6 +504,7 @@ class SellerItemControllerTest extends TestCase
     {
         $url = 'https://images.example.com/legacy-tee.jpg';
         $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
         $database->shouldReceive('get')->once()->with('products')->andReturn([
             'item1' => [
                 'name' => 'Legacy Tee',

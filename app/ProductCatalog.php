@@ -3,10 +3,13 @@
 namespace App;
 
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
 class ProductCatalog
 {
+    public const NEW_CATEGORY_OPTION = '__new_category__';
+
     public const CATEGORIES = [
         'tshirts' => 'T-SHIRTS',
         'longsleeve' => 'LONGSLEEVE',
@@ -16,13 +19,73 @@ class ProductCatalog
         'cargo-shorts' => 'CARGO SHORTS',
     ];
 
+    private ?array $categoryList = null;
+
     public function __construct(private FirebaseDatabase $database) {}
+
+    /**
+     * @return array<string, string>
+     */
+    public function categories(): array
+    {
+        if ($this->categoryList !== null) {
+            return $this->categoryList;
+        }
+
+        $customCategories = $this->database->get('categories') ?? [];
+        if (! is_array($customCategories) || ($customCategories !== [] && array_is_list($customCategories))) {
+            throw new RuntimeException('Firebase category data is invalid.');
+        }
+
+        foreach ($customCategories as $key => $label) {
+            if (! preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', (string) $key)
+                || ! is_string($label)
+                || trim($label) === ''
+                || array_key_exists($key, self::CATEGORIES)) {
+                throw new RuntimeException('Firebase category data is invalid.');
+            }
+        }
+
+        return $this->categoryList = array_merge(self::CATEGORIES, $customCategories);
+    }
+
+    public function createCategory(string $label): string
+    {
+        $label = trim($label);
+        $key = Str::slug($label);
+        if ($key === '') {
+            throw new InvalidArgumentException('Enter a category name containing letters or numbers.');
+        }
+
+        if (ctype_digit($key)) {
+            $key = 'category-'.$key;
+        }
+
+        foreach ($this->categories() as $existingKey => $existingLabel) {
+            if (strcasecmp($existingLabel, $label) === 0) {
+                return (string) $existingKey;
+            }
+
+            if ($existingKey === $key) {
+                throw new InvalidArgumentException('A category with a similar name already exists.');
+            }
+        }
+
+        if (! $this->database->put('categories/'.$key, $label)) {
+            throw new RuntimeException('Could not save product category to Firebase.');
+        }
+
+        $this->categoryList[$key] = $label;
+
+        return $key;
+    }
 
     /**
      * @return array<string, array{name: string, category: string, description: string, image_url: ?string, image_urls: list<string>}>
      */
     public function all(): array
     {
+        $categories = $this->categories();
         $products = $this->database->get('products') ?? [];
         if (! is_array($products)) {
             throw new RuntimeException('Firebase products data is invalid.');
@@ -33,7 +96,7 @@ class ProductCatalog
                 || ! is_array($product)
                 || ! is_string($product['name'] ?? null)
                 || ! is_string($product['category'] ?? null)
-                || ! array_key_exists($product['category'], self::CATEGORIES)
+                || ! array_key_exists($product['category'], $categories)
                 || ! is_string($product['description'] ?? null)
                 || ! (is_string($product['image_url'] ?? null) || ($product['image_url'] ?? null) === null)) {
                 throw new RuntimeException('Firebase product data is invalid.');

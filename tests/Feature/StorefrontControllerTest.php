@@ -11,6 +11,7 @@ class StorefrontControllerTest extends TestCase
     public function test_seller_items_appear_in_the_storefront_collection(): void
     {
         $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('categories')->once()->andReturn(ProductCatalog::CATEGORIES + ['hoodies' => 'Hoodies']);
         $catalog->shouldReceive('all')->once()->andReturn([
             'item1' => [
                 'name' => 'The Weekend Jacket',
@@ -33,6 +34,8 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('data-product-category="JACKETS"', false)
             ->assertSee('data-product-description="Ready for the weekend."', false)
             ->assertSee('data-product-images="[&quot;https://images.example.com/front.jpg&quot;,&quot;https://images.example.com/back.jpg&quot;]"', false)
+            ->assertSee('data-filter="hoodies"', false)
+            ->assertSee('>Hoodies</button>', false)
             ->assertSee('id="product-details-dialog"', false)
             ->assertDontSee('The Everyday Hoodie')
             ->assertSee('JACKETS');

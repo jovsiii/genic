@@ -110,6 +110,7 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-items-section{margin-top:42px}
 .seller-item-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;background:#191e18;border:1px solid #343b32;padding:24px}
 .seller-item-field{display:flex;flex-direction:column;gap:9px}
+.seller-item-field[hidden]{display:none}
 .seller-item-field-wide,.seller-item-submit{grid-column:1/-1}
 .seller-item-field label{font-size:10px;font-weight:700;letter-spacing:.1em;color:#d0d6ca}
 .seller-item-field label span{color:#aab3a4;font-size:9px}

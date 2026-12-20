@@ -65,12 +65,19 @@
                         </div>
                         <div class="seller-item-field">
                             <label for="category">CATEGORY</label>
-                            <select id="category" name="category" required aria-invalid="{{ $errors->has('category') ? 'true' : 'false' }}" @error('category') aria-describedby="category-error" @enderror>
+                            <select id="category" name="category" data-new-category-option="{{ $newCategoryOption }}" required aria-invalid="{{ $errors->has('category') ? 'true' : 'false' }}" @error('category') aria-describedby="category-error" @enderror>
                                 @foreach ($categories as $value => $label)
                                     <option value="{{ $value }}" @selected(old('category', 'tshirts') === $value)>{{ $label }}</option>
                                 @endforeach
+                                <option value="{{ $newCategoryOption }}" @selected(old('category') === $newCategoryOption)>ADD A CATEGORY</option>
                             </select>
                             @error('category') <p class="field-error" id="category-error" role="alert">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="seller-item-field seller-item-field-wide" id="new-category-field" hidden>
+                            <label for="new_category">NEW CATEGORY NAME</label>
+                            <input id="new_category" name="new_category" type="text" value="{{ old('new_category') }}" maxlength="50" aria-invalid="{{ $errors->has('new_category') ? 'true' : 'false' }}" aria-describedby="new-category-help @error('new_category') new-category-error @enderror" disabled>
+                            <p class="field-help" id="new-category-help">This category will be saved and available for future items.</p>
+                            @error('new_category') <p class="field-error" id="new-category-error" role="alert">{{ $message }}</p> @enderror
                         </div>
                         <div class="seller-item-field seller-item-field-wide">
                             <label for="description">DESCRIPTION</label>
@@ -130,5 +137,6 @@
             </main>
         </div>
     </div>
+    <script src="{{ asset('js/seller-items.js') }}" defer></script>
 </body>
 </html>

@@ -82,12 +82,9 @@
             <div class="collection-bar">
                 <div class="filters" role="group" aria-label="Filter collection">
                     <button class="filter active" type="button" data-filter="all" aria-pressed="true">ALL PIECES</button>
-                    <button class="filter" type="button" data-filter="tshirts" aria-pressed="false">T-SHIRTS</button>
-                    <button class="filter" type="button" data-filter="longsleeve" aria-pressed="false">LONGSLEEVE</button>
-                    <button class="filter" type="button" data-filter="jackets" aria-pressed="false">JACKETS</button>
-                    <button class="filter" type="button" data-filter="jorts" aria-pressed="false">JORTS</button>
-                    <button class="filter" type="button" data-filter="shorts" aria-pressed="false">SHORTS</button>
-                    <button class="filter" type="button" data-filter="cargo-shorts" aria-pressed="false">CARGO SHORTS</button>
+                    @foreach ($categories as $value => $label)
+                        <button class="filter" type="button" data-filter="{{ $value }}" aria-pressed="false">{{ $label }}</button>
+                    @endforeach
                 </div>
                 <span class="collection-label">THE EVERYDAY EDIT / 001</span>
             </div>

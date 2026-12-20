@@ -211,6 +211,7 @@ class AuthenticationTest extends TestCase
     private function mockEmptyProductCatalog(): void
     {
         $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('categories')->andReturn(ProductCatalog::CATEGORIES);
         $catalog->shouldReceive('all')->andReturn([]);
         $this->app->instance(ProductCatalog::class, $catalog);
     }

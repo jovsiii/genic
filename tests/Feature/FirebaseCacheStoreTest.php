@@ -76,6 +76,7 @@ class FirebaseCacheStoreTest extends TestCase
         Auth::forgetGuards();
         Session::forgetDrivers();
         $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('categories')->once()->andReturn(ProductCatalog::CATEGORIES);
         $catalog->shouldReceive('all')->once()->andReturn([]);
         $this->app->instance(ProductCatalog::class, $catalog);
         $this->withCookie(config('session.cookie'), $cookie)
