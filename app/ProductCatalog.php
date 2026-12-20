@@ -19,6 +19,24 @@ class ProductCatalog
         'cargo-shorts' => 'CARGO SHORTS',
     ];
 
+    public const SIZES = [
+        'XS',
+        'S',
+        'M',
+        'L',
+        'XL',
+        'XXL',
+        '3XL',
+        '28',
+        '30',
+        '32',
+        '34',
+        '36',
+        '38',
+        '40',
+        'ONE SIZE',
+    ];
+
     private ?array $categoryList = null;
 
     public function __construct(private FirebaseDatabase $database) {}
@@ -81,7 +99,7 @@ class ProductCatalog
     }
 
     /**
-     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>}>
+     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>}>
      */
     public function all(): array
     {
@@ -123,16 +141,28 @@ class ProductCatalog
                 $imageUrls[] = $product['image_url'];
             }
 
+            $sizes = $product['sizes'] ?? [];
+            if (! is_array($sizes) || ! array_is_list($sizes)) {
+                throw new RuntimeException('Firebase product size data is invalid.');
+            }
+
+            foreach ($sizes as $size) {
+                if (! is_string($size) || ! in_array($size, self::SIZES, true)) {
+                    throw new RuntimeException('Firebase product size data is invalid.');
+                }
+            }
+
             $products[$id]['image_urls'] = $imageUrls;
             $products[$id]['image_url'] = $imageUrls[0] ?? null;
             $products[$id]['price_cents'] = $product['price_cents'] ?? null;
+            $products[$id]['sizes'] = $sizes;
         }
 
         return $products;
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>}  $product
+     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>, sizes: list<string>}  $product
      */
     public function create(array $product): string
     {
@@ -145,7 +175,7 @@ class ProductCatalog
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, price_cents: int}  $details
+     * @param  array{name: string, category: string, description: string, price_cents: int, sizes: list<string>}  $details
      */
     public function update(string $id, array $details): bool
     {

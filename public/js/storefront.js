@@ -10,6 +10,8 @@ const productDialogPrice = document.querySelector('#product-dialog-price');
 const productDialogDescription = document.querySelector('#product-dialog-description');
 const productDialogAddForm = document.querySelector('#product-dialog-add-form');
 const productDialogProductId = document.querySelector('#product-dialog-product-id');
+const productDialogSizeField = document.querySelector('#product-dialog-size-field');
+const productDialogSize = document.querySelector('#product-dialog-size');
 const productDialogClose = document.querySelector('.product-dialog-close');
 
 function showProductPhoto(imageUrl, productName, position) {
@@ -26,9 +28,14 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
         const product = button.closest('.product-card');
         const { productName, productCategory, productDescription, productPrice, productId } = product.dataset;
         const productImages = JSON.parse(product.dataset.productImages || '[]');
+        const productSizes = JSON.parse(product.dataset.productSizes || '[]');
 
         if (!Array.isArray(productImages) || !productImages.every((imageUrl) => typeof imageUrl === 'string')) {
             throw new TypeError('Product photo data must be an array of URLs.');
+        }
+
+        if (!Array.isArray(productSizes) || !productSizes.every((size) => typeof size === 'string')) {
+            throw new TypeError('Product size data must be an array of strings.');
         }
 
         productDialogCategory.textContent = productCategory;
@@ -38,6 +45,25 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
         productDialogDescription.textContent = productDescription;
         productDialogAddForm.hidden = productId === '' || productPrice === '';
         productDialogProductId.value = productId;
+        productDialogSize.replaceChildren();
+        productDialogSizeField.hidden = productSizes.length === 0;
+        productDialogSize.disabled = productSizes.length === 0;
+        productDialogSize.required = productSizes.length > 0;
+
+        if (productSizes.length > 0) {
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'SELECT SIZE';
+            productDialogSize.append(placeholder);
+
+            productSizes.forEach((size) => {
+                const option = document.createElement('option');
+                option.value = size;
+                option.textContent = size;
+                productDialogSize.append(option);
+            });
+        }
+
         productDialogPhoto.hidden = productImages.length === 0;
         productDialogPlaceholder.hidden = productImages.length > 0;
         productDialogThumbnails.replaceChildren();

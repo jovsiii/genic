@@ -24,6 +24,7 @@ class SellerItemController extends Controller
             'products' => $products,
             'categories' => $catalog->categories(),
             'newCategoryOption' => ProductCatalog::NEW_CATEGORY_OPTION,
+            'sizes' => ProductCatalog::SIZES,
             'editProduct' => null,
         ]);
     }
@@ -37,6 +38,7 @@ class SellerItemController extends Controller
             'products' => $products,
             'categories' => $catalog->categories(),
             'newCategoryOption' => ProductCatalog::NEW_CATEGORY_OPTION,
+            'sizes' => ProductCatalog::SIZES,
             'editProduct' => $products[$item],
             'editProductId' => $item,
         ]);
@@ -54,6 +56,7 @@ class SellerItemController extends Controller
             'image_url' => ['prohibited'],
             'images' => ['nullable', 'array'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            ...$this->sizeValidationRules(),
         ]);
 
         if ($product['category'] === ProductCatalog::NEW_CATEGORY_OPTION) {
@@ -65,6 +68,7 @@ class SellerItemController extends Controller
         }
 
         unset($product['new_category']);
+        $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
         unset($product['price']);
         $images = $product['images'] ?? [];
@@ -104,8 +108,10 @@ class SellerItemController extends Controller
             'image_url' => ['prohibited'],
             'image_urls' => ['prohibited'],
             'images' => ['prohibited'],
+            ...$this->sizeValidationRules(),
         ]);
 
+        $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
         unset($product['price']);
 
@@ -119,5 +125,16 @@ class SellerItemController extends Controller
         [$whole, $fraction] = array_pad(explode('.', $price, 2), 2, '');
 
         return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function sizeValidationRules(): array
+    {
+        return [
+            'sizes' => ['nullable', 'array', 'max:'.count(ProductCatalog::SIZES)],
+            'sizes.*' => ['required', 'string', 'distinct', Rule::in(ProductCatalog::SIZES)],
+        ];
     }
 }

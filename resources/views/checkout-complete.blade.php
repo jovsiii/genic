@@ -26,7 +26,7 @@
             <div><span class="seller-field-label">ITEMS</span>
                 <ul>
                     @foreach ($order['items'] as $item)
-                        <li>{{ $item['name'] }} × {{ $item['quantity'] }}</li>
+                    <li>{{ $item['name'] }}@if (is_string($item['size'] ?? null)) — {{ $item['size'] }}@endif × {{ $item['quantity'] }}</li>
                     @endforeach
                 </ul>
             </div>

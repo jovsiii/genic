@@ -87,6 +87,21 @@
                                 <input id="edit-item-price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="{{ old('price', $editPrice) }}" required aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="edit-item-price-error" @enderror>
                                 @error('price') <p class="field-error" id="edit-item-price-error" role="alert">{{ $message }}</p> @enderror
                             </div>
+                            <fieldset class="seller-item-field seller-item-field-wide seller-size-options" aria-invalid="{{ ($errors->has('sizes') || $errors->has('sizes.*')) ? 'true' : 'false' }}" aria-describedby="edit-sizes-help @if ($errors->has('sizes') || $errors->has('sizes.*')) edit-sizes-error @endif">
+                                <legend>AVAILABLE SIZES <span>(OPTIONAL)</span></legend>
+                                <p class="field-help" id="edit-sizes-help">Choose the sizes customers can order. Leave all unchecked for items without size options.</p>
+                                <div class="seller-size-checkboxes">
+                                    @foreach ($sizes as $size)
+                                        <label class="seller-size-option">
+                                            <input type="checkbox" name="sizes[]" value="{{ $size }}" @checked(in_array($size, (array) old('sizes', $editProduct['sizes'] ?? []), true))>
+                                            <span>{{ $size }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @if ($errors->has('sizes') || $errors->has('sizes.*'))
+                                    <p class="field-error" id="edit-sizes-error" role="alert">{{ $errors->first('sizes') ?: $errors->first('sizes.*') }}</p>
+                                @endif
+                            </fieldset>
                             <div class="seller-item-field seller-item-field-wide">
                                 <label for="edit-item-description">DESCRIPTION</label>
                                 <textarea id="edit-item-description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="edit-item-description-error" @enderror>{{ old('description', $editProduct['description']) }}</textarea>
@@ -125,6 +140,21 @@
                                 <input id="price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="{{ old('price') }}" required aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="price-error" @enderror>
                                 @error('price') <p class="field-error" id="price-error" role="alert">{{ $message }}</p> @enderror
                             </div>
+                            <fieldset class="seller-item-field seller-item-field-wide seller-size-options" aria-invalid="{{ ($errors->has('sizes') || $errors->has('sizes.*')) ? 'true' : 'false' }}" aria-describedby="sizes-help @if ($errors->has('sizes') || $errors->has('sizes.*')) sizes-error @endif">
+                                <legend>AVAILABLE SIZES <span>(OPTIONAL)</span></legend>
+                                <p class="field-help" id="sizes-help">Choose the sizes customers can order. Leave all unchecked for items without size options.</p>
+                                <div class="seller-size-checkboxes">
+                                    @foreach ($sizes as $size)
+                                        <label class="seller-size-option">
+                                            <input type="checkbox" name="sizes[]" value="{{ $size }}" @checked(in_array($size, (array) old('sizes', []), true))>
+                                            <span>{{ $size }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @if ($errors->has('sizes') || $errors->has('sizes.*'))
+                                    <p class="field-error" id="sizes-error" role="alert">{{ $errors->first('sizes') ?: $errors->first('sizes.*') }}</p>
+                                @endif
+                            </fieldset>
                             <div class="seller-item-field seller-item-field-wide" id="new-category-field" hidden>
                                 <label for="new_category">NEW CATEGORY NAME</label>
                                 <input id="new_category" name="new_category" type="text" value="{{ old('new_category') }}" maxlength="50" aria-invalid="{{ $errors->has('new_category') ? 'true' : 'false' }}" aria-describedby="new-category-help @error('new_category') new-category-error @enderror" disabled>
@@ -174,6 +204,9 @@
                                             <p class="seller-product-price">₱{{ number_format($product['price_cents'] / 100, 2) }}</p>
                                         @else
                                             <p class="seller-product-price seller-product-price-missing">PRICE NOT SET</p>
+                                        @endif
+                                        @if (! empty($product['sizes']))
+                                            <p>Available sizes: {{ implode(', ', $product['sizes']) }}</p>
                                         @endif
                                         <p>{{ $product['description'] }}</p>
                                         <a class="seller-product-edit" href="{{ route('seller.items.edit', $id) }}">EDIT ITEM</a>

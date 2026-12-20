@@ -7,6 +7,7 @@ use App\ProductCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
@@ -28,6 +29,7 @@ class ConsumerOrderController extends Controller
         $data = $request->validate([
             'product_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]+$/'],
             'quantity' => ['required', 'integer', 'min:1', 'max:99'],
+            'size' => ['sometimes', 'string', Rule::in(ProductCatalog::SIZES)],
         ]);
         $product = $this->catalog->all()[$data['product_id']] ?? null;
         if ($product === null || $product['price_cents'] === null) {
@@ -36,15 +38,25 @@ class ConsumerOrderController extends Controller
             ]);
         }
 
+        $size = $data['size'] ?? null;
+        $availableSizes = $product['sizes'] ?? [];
+        if (($availableSizes === [] && $size !== null)
+            || ($availableSizes !== [] && (! is_string($size) || ! in_array($size, $availableSizes, true)))) {
+            throw ValidationException::withMessages([
+                'size' => 'Choose an available size for this item.',
+            ]);
+        }
+
         $cart = $this->sessionCart();
-        $quantity = ($cart[$data['product_id']] ?? 0) + (int) $data['quantity'];
+        $lineId = $size === null ? $data['product_id'] : $data['product_id'].'--'.Str::slug($size);
+        $quantity = ($cart[$lineId] ?? 0) + (int) $data['quantity'];
         if ($quantity > 99) {
             throw ValidationException::withMessages([
                 'quantity' => 'You can order up to 99 of each item.',
             ]);
         }
 
-        $cart[$data['product_id']] = $quantity;
+        $cart[$lineId] = $quantity;
         session(['cart' => $cart]);
 
         return redirect()->route('cart')->with('success', $product['name'].' added to your cart.');
@@ -57,7 +69,7 @@ class ConsumerOrderController extends Controller
         ]);
         $cart = $this->sessionCart();
         abort_unless(array_key_exists($item, $cart), 404);
-        abort_unless(array_key_exists($item, $this->catalog->all()), 404);
+        abort_unless($this->resolveCartLine($item, $this->catalog->all()) !== null, 404);
 
         $cart[$item] = (int) $data['quantity'];
         session(['cart' => $cart]);
@@ -104,7 +116,10 @@ class ConsumerOrderController extends Controller
             'customer_email' => $customer['customer_email'],
             'customer_phone' => $customer['customer_phone'],
             'delivery_address' => $customer['delivery_address'],
-            'items' => $cart['items'],
+            'items' => array_map(
+                static fn (array $item): array => array_diff_key($item, ['cart_key' => true]),
+                $cart['items'],
+            ),
             'total_cents' => $cart['total_cents'],
             'currency' => 'PHP',
             'status' => 'pending',
@@ -135,7 +150,7 @@ class ConsumerOrderController extends Controller
     }
 
     /**
-     * @return array{items: list<array{id: string, name: string, category: string, image_url: ?string, quantity: int, unit_price_cents: int, line_total_cents: int}>, total_cents: int}
+     * @return array{items: list<array{id: string, cart_key: string, name: string, category: string, image_url: ?string, size: ?string, quantity: int, unit_price_cents: int, line_total_cents: int}>, total_cents: int}
      */
     private function cartContents(): array
     {
@@ -143,18 +158,20 @@ class ConsumerOrderController extends Controller
         $items = [];
         $totalCents = 0;
         foreach ($this->sessionCart() as $id => $quantity) {
-            $id = (string) $id;
-            $product = $products[$id] ?? null;
-            if ($product === null || $product['price_cents'] === null) {
+            $cartLine = $this->resolveCartLine((string) $id, $products);
+            if ($cartLine === null) {
                 continue;
             }
 
+            $product = $cartLine['product'];
             $lineTotal = $product['price_cents'] * $quantity;
             $items[] = [
-                'id' => $id,
+                'id' => $cartLine['product_id'],
+                'cart_key' => (string) $id,
                 'name' => $product['name'],
                 'category' => $product['category'],
                 'image_url' => $product['image_url'],
+                'size' => $cartLine['size'],
                 'quantity' => $quantity,
                 'unit_price_cents' => $product['price_cents'],
                 'line_total_cents' => $lineTotal,
@@ -163,6 +180,47 @@ class ConsumerOrderController extends Controller
         }
 
         return ['items' => $items, 'total_cents' => $totalCents];
+    }
+
+    /**
+     * @param  array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>}>  $products
+     * @return array{product_id: string, product: array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>}, size: ?string}|null
+     */
+    private function resolveCartLine(string $lineId, array $products): ?array
+    {
+        $productId = $lineId;
+        $size = null;
+        $product = $products[$productId] ?? null;
+        if ($product === null) {
+            foreach ($products as $candidateId => $candidate) {
+                $prefix = $candidateId.'--';
+                if (! str_starts_with($lineId, $prefix)) {
+                    continue;
+                }
+
+                $candidateSize = substr($lineId, strlen($prefix));
+                foreach ($candidate['sizes'] ?? [] as $availableSize) {
+                    if (Str::slug($availableSize) === $candidateSize) {
+                        $productId = (string) $candidateId;
+                        $product = $candidate;
+                        $size = $availableSize;
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        $availableSizes = $product['sizes'] ?? [];
+        if ($product === null || $product['price_cents'] === null
+            || ($availableSizes !== [] && ($size === null || ! in_array($size, $availableSizes, true)))) {
+            return null;
+        }
+
+        return [
+            'product_id' => $productId,
+            'product' => $product,
+            'size' => $size,
+        ];
     }
 
     /**

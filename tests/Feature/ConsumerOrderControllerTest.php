@@ -38,11 +38,56 @@ class ConsumerOrderControllerTest extends TestCase
         ])->assertSessionHasErrors('product_id');
     }
 
+    public function test_customer_must_choose_a_size_the_item_has_available(): void
+    {
+        $product = $this->product();
+        $product['sizes'] = ['S', 'M'];
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->times(6)->andReturn(['item1' => $product]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+        ])->assertSessionHasErrors([
+            'size' => 'Choose an available size for this item.',
+        ]);
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+            'size' => 'XL',
+        ])->assertSessionHasErrors([
+            'size' => 'Choose an available size for this item.',
+        ]);
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 2,
+            'size' => 'S',
+        ])->assertRedirect(route('cart'));
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+            'size' => 'M',
+        ])->assertRedirect(route('cart'))
+            ->assertSessionHas('cart', ['item1--s' => 2, 'item1--m' => 1]);
+
+        $this->get(route('cart'))->assertOk()
+            ->assertSee('Size: S')
+            ->assertSee('Size: M')
+            ->assertSee(route('cart.items.update', 'item1--s'), false);
+
+        $this->patch(route('cart.items.update', 'item1--s'), ['quantity' => 3])
+            ->assertRedirect(route('cart'))
+            ->assertSessionHas('cart', ['item1--s' => 3, 'item1--m' => 1]);
+    }
+
     public function test_customer_can_submit_a_guest_order_at_the_current_catalog_price(): void
     {
-        $this->withSession(['cart' => ['item1' => 2]]);
+        $product = $this->product();
+        $product['sizes'] = ['M'];
+        $this->withSession(['cart' => ['item1--m' => 2]]);
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('all')->once()->andReturn(['item1' => $this->product()]);
+        $catalog->shouldReceive('all')->once()->andReturn(['item1' => $product]);
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $savedPath = null;
@@ -78,6 +123,7 @@ class ConsumerOrderControllerTest extends TestCase
                 'name' => 'Weekend Jacket',
                 'category' => 'jackets',
                 'image_url' => 'https://images.example.com/jacket.jpg',
+                'size' => 'M',
                 'quantity' => 2,
                 'unit_price_cents' => 4599,
                 'line_total_cents' => 9198,
@@ -123,7 +169,7 @@ class ConsumerOrderControllerTest extends TestCase
     }
 
     /**
-     * @return array{name: string, category: string, description: string, price_cents: int, image_url: string, image_urls: list<string>}
+     * @return array{name: string, category: string, description: string, price_cents: int, image_url: string, image_urls: list<string>, sizes: list<string>}
      */
     private function product(): array
     {
@@ -134,6 +180,7 @@ class ConsumerOrderControllerTest extends TestCase
             'price_cents' => 4599,
             'image_url' => 'https://images.example.com/jacket.jpg',
             'image_urls' => ['https://images.example.com/jacket.jpg'],
+            'sizes' => [],
         ];
     }
 }

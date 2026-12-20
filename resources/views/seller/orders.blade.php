@@ -94,7 +94,7 @@
                                     <ul>
                                         @foreach ($order['items'] as $item)
                                             <li>
-                                                {{ $item['name'] }} &times; {{ $item['quantity'] }}
+                                                {{ $item['name'] }}@if (is_string($item['size'] ?? null)) — {{ $item['size'] }}@endif &times; {{ $item['quantity'] }}
                                                 @if (is_int($item['unit_price_cents'] ?? null))
                                                     <span>&mdash; ₱{{ number_format($item['unit_price_cents'] / 100, 2) }} each</span>
                                                 @endif

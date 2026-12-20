@@ -126,6 +126,13 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-item-field textarea{min-height:112px;resize:vertical}
 .seller-item-field input:focus,.seller-item-field select:focus,.seller-item-field textarea:focus{outline:2px solid var(--lime);outline-offset:2px}
 .seller-item-field [aria-invalid=true]{border-color:#f1a4a4}
+.seller-size-options{min-width:0;border:0;padding:0}
+.seller-size-options legend{padding:0;font-size:10px;font-weight:700;letter-spacing:.1em;color:#d0d6ca}
+.seller-size-options legend span{color:#aab3a4;font-size:9px}
+.seller-size-checkboxes{display:flex;flex-wrap:wrap;gap:8px}
+.seller-size-option{display:inline-flex!important;align-items:center;gap:7px;min-height:38px;padding:8px 10px;border:1px solid #596052;background:#101310;cursor:pointer}
+.seller-item-field .seller-size-option input{width:auto;min-height:0;margin:0;padding:0;accent-color:var(--lime)}
+.seller-size-options[aria-invalid=true] .seller-size-checkboxes{outline:1px solid #f1a4a4;outline-offset:4px}
 .seller-item-submit{justify-self:start;min-height:46px;padding:0 18px;border:1px solid var(--lime);background:var(--lime);color:#171b14;font-size:10px;font-weight:700;letter-spacing:.08em;cursor:pointer}
 .seller-item-submit span{margin-left:24px}
 .seller-item-submit:hover{background:#ddf0ac}
@@ -304,6 +311,13 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .order-complete-summary strong,.order-complete-summary li{font-size:13px;overflow-wrap:anywhere}
 .order-complete-summary ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .product-add-form{margin-top:12px}
+.product-size-label,.product-dialog-size-field label{display:block;margin:0 0 6px;color:#d0d6ca;font-size:9px;font-weight:700;letter-spacing:.1em}
+.product-add-form select,.product-dialog-add-form select{min-height:36px;padding:6px 9px;border:1px solid #596052;background:#101310;color:var(--ink);font:inherit}
+.product-add-form select{width:100%;margin-bottom:9px}
+.product-add-form select:focus,.product-dialog-add-form select:focus{outline:2px solid var(--lime);outline-offset:2px}
+.product-dialog-size-field{display:flex;flex-direction:column;gap:6px;flex-basis:100%}
+.product-dialog-size-field[hidden]{display:none}
+.product-dialog-size-field label{margin:0}
 .product-add-button{display:inline-flex;align-items:center;gap:18px;min-height:36px;padding:0 12px;border:1px solid var(--lime);background:var(--lime);color:#171b14;font-size:9px;font-weight:700;letter-spacing:.07em;cursor:pointer}
 .product-add-button:hover{background:#ddf0ac}
 .product-dialog-add-form{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px}

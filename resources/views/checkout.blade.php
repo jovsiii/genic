@@ -57,7 +57,7 @@
                 <div class="eyebrow"><span class="dot"></span> YOUR ORDER</div>
                 @foreach ($items as $item)
                     <div class="checkout-summary-item">
-                        <span>{{ $item['name'] }} <small>× {{ $item['quantity'] }}</small></span>
+                        <span>{{ $item['name'] }} @if ($item['size'] !== null)<small>— {{ $item['size'] }}</small> @endif <small>× {{ $item['quantity'] }}</small></span>
                         <strong>₱{{ number_format($item['line_total_cents'] / 100, 2) }}</strong>
                     </div>
                 @endforeach

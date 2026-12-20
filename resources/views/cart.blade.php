@@ -45,16 +45,19 @@
                             <div class="cart-item-content">
                                 <span class="seller-field-label">{{ strtoupper(str_replace('-', ' ', $item['category'])) }}</span>
                                 <h2>{{ $item['name'] }}</h2>
+                                @if ($item['size'] !== null)
+                                    <p class="cart-item-size">Size: {{ $item['size'] }}</p>
+                                @endif
                                 <p class="cart-item-unit">₱{{ number_format($item['unit_price_cents'] / 100, 2) }} each</p>
                                 <div class="cart-item-actions">
-                                    <form method="POST" action="{{ route('cart.items.update', $item['id']) }}" class="cart-quantity-form">
+                                    <form method="POST" action="{{ route('cart.items.update', $item['cart_key']) }}" class="cart-quantity-form">
                                         @csrf
                                         @method('PATCH')
                                         <label for="quantity-{{ $loop->index }}">QTY</label>
                                         <input id="quantity-{{ $loop->index }}" name="quantity" type="number" min="1" max="99" value="{{ $item['quantity'] }}" required>
                                         <button type="submit">UPDATE</button>
                                     </form>
-                                    <form method="POST" action="{{ route('cart.items.destroy', $item['id']) }}">
+                                    <form method="POST" action="{{ route('cart.items.destroy', $item['cart_key']) }}">
                                         @csrf
                                         @method('DELETE')
                                         <button class="cart-remove-button" type="submit">REMOVE</button>

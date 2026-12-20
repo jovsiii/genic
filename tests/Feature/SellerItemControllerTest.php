@@ -62,6 +62,8 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('value="__new_category__"', false)
             ->assertSee('ADD A CATEGORY')
             ->assertSee('name="new_category"', false)
+            ->assertSee('name="sizes[]"', false)
+            ->assertSee('AVAILABLE SIZES')
             ->assertSee('A soft everyday tee.');
     }
 
@@ -96,6 +98,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
+            'sizes' => [],
             'price_cents' => 2995,
             'image_urls' => [],
             'image_url' => null,
@@ -133,6 +136,52 @@ class SellerItemControllerTest extends TestCase
             'price' => '0',
         ])->assertSessionHasErrors([
             'price' => 'The price field must be at least 0.01.',
+        ]);
+    }
+
+    public function test_owner_can_save_available_sizes_for_a_storefront_item(): void
+    {
+        $this->asOwner();
+        $savedProduct = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $product) use (&$savedProduct): bool {
+                $savedProduct = $product;
+
+                return str_starts_with($path, 'products/');
+            })
+            ->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Sized Tee',
+            'category' => 'tshirts',
+            'description' => 'An everyday tee in selected sizes.',
+            'price' => '29.95',
+            'sizes' => ['S', 'M', 'L'],
+        ])->assertRedirect(route('seller.items.index'))
+            ->assertSessionHas('success', 'Item added to your store.');
+
+        $this->assertSame(['S', 'M', 'L'], $savedProduct['sizes']);
+    }
+
+    public function test_item_creation_rejects_unavailable_sizes(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Sized Tee',
+            'category' => 'tshirts',
+            'description' => 'An everyday tee.',
+            'price' => '29.95',
+            'sizes' => ['CUSTOM'],
+        ])->assertSessionHasErrors([
+            'sizes.0' => 'The selected sizes.0 is invalid.',
         ]);
     }
 
@@ -248,6 +297,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'jackets',
             'description' => 'A refreshed description.',
             'price' => '125.50',
+            'sizes' => ['L', 'XL'],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item updated.');
 
@@ -256,6 +306,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Updated Jacket',
             'description' => 'A refreshed description.',
             'price_cents' => 12550,
+            'sizes' => ['L', 'XL'],
         ], $savedProduct);
     }
 
@@ -272,6 +323,7 @@ class SellerItemControllerTest extends TestCase
                 'price_cents' => 9999,
                 'image_url' => 'https://images.example.com/front.jpg',
                 'image_urls' => ['https://images.example.com/front.jpg'],
+                'sizes' => ['M', 'L'],
             ],
         ]);
         $this->app->instance(FirebaseDatabase::class, $database);
@@ -281,6 +333,7 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('value="Original Jacket"', false)
             ->assertSee('value="99.99"', false)
             ->assertSee('An older catalog item.', false)
+            ->assertSee('name="sizes[]" value="M" checked', false)
             ->assertSee('Existing photos are not changed when you edit item details.')
             ->assertSee(route('seller.items.update', 'item1'), false);
     }

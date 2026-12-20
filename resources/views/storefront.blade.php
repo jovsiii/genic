@@ -95,6 +95,8 @@
                     @php
                         $galleryImages = $product['image_urls'] ?? array_values(array_filter([$product['image_url'] ?? null]));
                         $galleryJson = json_encode($galleryImages, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                        $productSizes = $product['sizes'] ?? [];
+                        $sizesJson = json_encode($productSizes, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
                     @endphp
                     <article class="product-card" data-category="{{ $product['category'] }}"
                         data-product-name="{{ $product['name'] }}"
@@ -102,7 +104,8 @@
                         data-product-description="{{ $product['description'] }}"
                         data-product-price="{{ $product['price_label'] ?? '' }}"
                         data-product-id="{{ $product['id'] ?? '' }}"
-                        data-product-images="{{ $galleryJson }}">
+                        data-product-images="{{ $galleryJson }}"
+                        data-product-sizes="{{ $sizesJson }}">
                         <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
                             <span class="product-image">
                                 @if ($product['image_url'])
@@ -124,6 +127,15 @@
                                         @csrf
                                         <input type="hidden" name="product_id" value="{{ $product['id'] }}">
                                         <input type="hidden" name="quantity" value="1">
+                                        @if ($productSizes !== [])
+                                            <label class="product-size-label" for="card-size-{{ $loop->index }}">SIZE</label>
+                                            <select id="card-size-{{ $loop->index }}" name="size" required>
+                                                <option value="">SELECT SIZE</option>
+                                                @foreach ($productSizes as $size)
+                                                    <option value="{{ $size }}">{{ $size }}</option>
+                                                @endforeach
+                                            </select>
+                                        @endif
                                         <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
                                     </form>
                                 @endif
@@ -152,6 +164,10 @@
                         <form method="POST" action="{{ route('cart.items.store') }}" class="product-dialog-add-form" id="product-dialog-add-form" hidden>
                             @csrf
                             <input type="hidden" name="product_id" id="product-dialog-product-id">
+                            <div class="product-dialog-size-field" id="product-dialog-size-field" hidden>
+                                <label for="product-dialog-size">SIZE</label>
+                                <select id="product-dialog-size" name="size" disabled></select>
+                            </div>
                             <label for="product-dialog-quantity">QUANTITY</label>
                             <input type="number" id="product-dialog-quantity" name="quantity" value="1" min="1" max="99">
                             <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
