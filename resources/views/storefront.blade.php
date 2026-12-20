@@ -125,25 +125,7 @@
                                 </h3>
                                 @if ($product['price_label'] ?? false)
                                     <p class="product-price">{{ $product['price_label'] }}</p>
-                                    @cannot('manage-seller-orders')
-                                    <form method="POST" action="{{ route('cart.items.store') }}" class="product-add-form">
-                                        @csrf
-                                        <input type="hidden" name="product_id" value="{{ $product['id'] }}">
-                                        <input type="hidden" name="quantity" value="1">
-                                        @if ($productSizes !== [])
-                                            <label class="product-size-label" for="card-size-{{ $loop->index }}">SIZE</label>
-                                            <select id="card-size-{{ $loop->index }}" name="size" required>
-                                                <option value="">SELECT SIZE</option>
-                                                @foreach ($productSizes as $size)
-                                                    <option value="{{ $size }}">{{ $size }}</option>
-                                                @endforeach
-                                            </select>
-                                        @endif
-                                        <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
-                                    </form>
-                                    @endcannot
                                 @endif
-                                <p>{{ $product['description'] }}</p>
                             </div>
                             <span>0{{ $loop->iteration }}</span>
                         </div>

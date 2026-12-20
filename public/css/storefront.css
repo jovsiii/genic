@@ -314,11 +314,9 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .order-complete-summary>div{display:grid;gap:8px}
 .order-complete-summary strong,.order-complete-summary li{font-size:13px;overflow-wrap:anywhere}
 .order-complete-summary ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.product-add-form{margin-top:12px}
-.product-size-label,.product-dialog-size-field label{display:block;margin:0 0 6px;color:#d0d6ca;font-size:9px;font-weight:700;letter-spacing:.1em}
-.product-add-form select,.product-dialog-add-form select{min-height:36px;padding:6px 9px;border:1px solid #596052;background:#101310;color:var(--ink);font:inherit}
-.product-add-form select{width:100%;margin-bottom:9px}
-.product-add-form select:focus,.product-dialog-add-form select:focus{outline:2px solid var(--lime);outline-offset:2px}
+.product-dialog-size-field label{display:block;margin:0 0 6px;color:#d0d6ca;font-size:9px;font-weight:700;letter-spacing:.1em}
+.product-dialog-add-form select{min-height:36px;padding:6px 9px;border:1px solid #596052;background:#101310;color:var(--ink);font:inherit}
+.product-dialog-add-form select:focus{outline:2px solid var(--lime);outline-offset:2px}
 .product-dialog-size-field{display:flex;flex-direction:column;gap:8px;grid-column:1/-1}
 .product-dialog-size-field[hidden]{display:none}
 .product-dialog-size-field label{margin:0}
