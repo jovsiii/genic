@@ -99,6 +99,7 @@
                         data-product-name="{{ $product['name'] }}"
                         data-product-category="{{ $product['label'] }}"
                         data-product-description="{{ $product['description'] }}"
+                        data-product-price="{{ $product['price_label'] ?? '' }}"
                         data-product-images="{{ $galleryJson }}">
                         <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
                             <span class="product-image">
@@ -115,6 +116,9 @@
                                 <h3>
                                     <button class="product-trigger product-title-trigger" type="button" aria-haspopup="dialog">{{ $product['name'] }}</button>
                                 </h3>
+                                @if ($product['price_label'] ?? false)
+                                    <p class="product-price">{{ $product['price_label'] }}</p>
+                                @endif
                                 <p>{{ $product['description'] }}</p>
                             </div>
                             <span>0{{ $loop->iteration }}</span>
@@ -135,6 +139,7 @@
                         <button class="product-dialog-close" type="button" aria-label="Close item details">&times;</button>
                         <span class="product-dialog-category" id="product-dialog-category"></span>
                         <h2 id="product-dialog-title"></h2>
+                        <p class="product-dialog-price" id="product-dialog-price" hidden></p>
                         <p id="product-dialog-description"></p>
                         <div class="product-dialog-note"><span aria-hidden="true">✳</span> MADE FOR YOUR EVERY DAY</div>
                     </div>

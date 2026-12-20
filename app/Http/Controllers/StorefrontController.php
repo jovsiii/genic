@@ -13,6 +13,10 @@ class StorefrontController extends Controller
         $sellerProducts = [];
         foreach ($catalog->all() as $product) {
             $product['label'] = $categories[$product['category']];
+            $priceCents = $product['price_cents'] ?? null;
+            $product['price_label'] = $priceCents === null
+                ? null
+                : '₱'.number_format($priceCents / 100, 2);
             $sellerProducts[] = $product;
         }
 

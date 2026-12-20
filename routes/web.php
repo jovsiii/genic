@@ -24,6 +24,10 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware(['auth', 'can:manage-seller-orders'])->prefix('seller')->name('seller.')->group(function () {
     Route::get('/items', [SellerItemController::class, 'index'])->name('items.index');
     Route::post('/items', [SellerItemController::class, 'store'])->name('items.store');
+    Route::get('/items/{item}/edit', [SellerItemController::class, 'edit'])
+        ->where('item', '[A-Za-z0-9_-]+')->name('items.edit');
+    Route::put('/items/{item}', [SellerItemController::class, 'update'])
+        ->where('item', '[A-Za-z0-9_-]+')->name('items.update');
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
     Route::post('/orders/{order}', [SellerOrderController::class, 'update'])
         ->where('order', '[A-Za-z0-9_-]+')->name('orders.update');

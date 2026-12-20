@@ -26,6 +26,8 @@ class SellerItemControllerTest extends TestCase
         $this->get(route('seller.items.index'))->assertRedirect('/login');
         $this->actingAs($this->user('customer'))->get(route('seller.items.index'))->assertForbidden();
         $this->post(route('seller.items.store'))->assertForbidden();
+        $this->get(route('seller.items.edit', 'item1'))->assertForbidden();
+        $this->put(route('seller.items.update', 'item1'))->assertForbidden();
     }
 
     public function test_owner_can_view_saved_items_and_an_escaped_add_item_form(): void
@@ -84,6 +86,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
+            'price' => '29.95',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -93,6 +96,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
+            'price_cents' => 2995,
             'image_urls' => [],
             'image_url' => null,
         ], $savedProduct);
@@ -110,6 +114,25 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The name field is required.',
             'category' => 'The category field is required.',
             'description' => 'The description field is required.',
+            'price' => 'The price field is required.',
+        ]);
+    }
+
+    public function test_item_creation_rejects_a_zero_price(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'The New Tee',
+            'category' => 'tshirts',
+            'description' => 'An easy everyday layer.',
+            'price' => '0',
+        ])->assertSessionHasErrors([
+            'price' => 'The price field must be at least 0.01.',
         ]);
     }
 
@@ -125,6 +148,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'not-a-category',
             'description' => 'An easy everyday layer.',
+            'price' => '29.95',
         ])->assertSessionHasErrors(['category' => 'The selected category is invalid.']);
     }
 
@@ -179,6 +203,7 @@ class SellerItemControllerTest extends TestCase
             'category' => '__new_category__',
             'new_category' => 'Hoodies <script>alert(1)</script>',
             'description' => 'A soft weekend layer.',
+            'price' => '54.00',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -189,6 +214,93 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('Hoodies &lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertSee('Weekend Hoodie');
+    }
+
+    public function test_owner_can_edit_item_details_without_changing_existing_photos(): void
+    {
+        $this->asOwner();
+        $original = [
+            'name' => 'Original Jacket',
+            'category' => 'jackets',
+            'description' => 'An older catalog item.',
+            'price_cents' => 9999,
+            'image_url' => 'https://images.example.com/front.jpg',
+            'image_urls' => [
+                'https://images.example.com/front.jpg',
+                'https://images.example.com/back.jpg',
+            ],
+        ];
+        $savedProduct = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('getWithEtag')->once()->with('products/item1')->andReturn([$original, 'etag-1']);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $product, ?string $etag = null) use (&$savedProduct): bool {
+                $savedProduct = $product;
+
+                return $path === 'products/item1' && $etag === 'etag-1';
+            })
+            ->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->put(route('seller.items.update', 'item1'), [
+            'name' => 'Updated Jacket',
+            'category' => 'jackets',
+            'description' => 'A refreshed description.',
+            'price' => '125.50',
+        ])->assertRedirect(route('seller.items.index'))
+            ->assertSessionHas('success', 'Item updated.');
+
+        $this->assertSame([
+            ...$original,
+            'name' => 'Updated Jacket',
+            'description' => 'A refreshed description.',
+            'price_cents' => 12550,
+        ], $savedProduct);
+    }
+
+    public function test_owner_can_open_an_item_edit_form_with_saved_values(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn([
+            'item1' => [
+                'name' => 'Original Jacket',
+                'category' => 'jackets',
+                'description' => 'An older catalog item.',
+                'price_cents' => 9999,
+                'image_url' => 'https://images.example.com/front.jpg',
+                'image_urls' => ['https://images.example.com/front.jpg'],
+            ],
+        ]);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->get(route('seller.items.edit', 'item1'))->assertOk()
+            ->assertSee('Edit an')
+            ->assertSee('value="Original Jacket"', false)
+            ->assertSee('value="99.99"', false)
+            ->assertSee('An older catalog item.', false)
+            ->assertSee('Existing photos are not changed when you edit item details.')
+            ->assertSee(route('seller.items.update', 'item1'), false);
+    }
+
+    public function test_item_edits_cannot_change_existing_photos(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('getWithEtag');
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->put(route('seller.items.update', 'item1'), [
+            'name' => 'Updated Jacket',
+            'category' => 'jackets',
+            'description' => 'A refreshed description.',
+            'price' => '125.50',
+            'image_urls' => ['https://images.example.com/changed.jpg'],
+        ])->assertSessionHasErrors('image_urls');
     }
 
     public function test_owner_can_reuse_a_saved_custom_category_for_another_item(): void
@@ -210,6 +322,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Another Hoodie',
             'category' => 'hoodies',
             'description' => 'Another soft layer.',
+            'price' => '39.50',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -229,6 +342,7 @@ class SellerItemControllerTest extends TestCase
             'category' => '__new_category__',
             'new_category' => '!!!',
             'description' => 'A soft weekend layer.',
+            'price' => '54.00',
         ])->assertSessionHasErrors([
             'new_category' => 'Enter a category name containing letters or numbers.',
         ]);
@@ -275,6 +389,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Picture Tee',
             'category' => 'tshirts',
             'description' => 'A new tee.',
+            'price' => '29.95',
             'images' => [$image],
         ])->assertRedirect(route('seller.items.index'))->assertSessionHas('success');
 
@@ -326,6 +441,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Two-Sided Jacket',
             'category' => 'jackets',
             'description' => 'A jacket with photos of both sides.',
+            'price' => '89.00',
             'images' => [
                 UploadedFile::fake()->createWithContent('front.png', 'front image data'),
                 UploadedFile::fake()->createWithContent('back.png', 'back image data'),
@@ -379,6 +495,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
+            'price' => '25.00',
             'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertInternalServerError();
         Http::assertSentCount(1);
@@ -402,6 +519,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Two-Sided Jacket',
             'category' => 'jackets',
             'description' => 'A jacket with photos of both sides.',
+            'price' => '89.00',
             'images' => [
                 UploadedFile::fake()->createWithContent('front.png', 'front image data'),
                 UploadedFile::fake()->createWithContent('back.png', 'back image data'),
@@ -426,6 +544,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
+            'price' => '25.00',
             'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertInternalServerError();
         Http::assertNothingSent();
@@ -446,6 +565,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
+            'price' => '25.00',
             'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertInternalServerError();
         Http::assertSentCount(1);
@@ -457,7 +577,7 @@ class SellerItemControllerTest extends TestCase
         $storage = Mockery::mock(CloudinaryStorage::class);
         $storage->shouldNotReceive('uploadProductImage');
         $this->app->instance(CloudinaryStorage::class, $storage);
-        $details = ['name' => 'Tee', 'category' => 'tshirts', 'description' => 'A tee.'];
+        $details = ['name' => 'Tee', 'category' => 'tshirts', 'description' => 'A tee.', 'price' => '25.00'];
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('get')->twice()->with('categories')->andReturn([], []);
         $database->shouldNotReceive('put');
@@ -488,6 +608,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
+            'price' => '25.00',
             'images' => [$disguisedFile],
         ])->assertSessionHasErrors('images.0');
     }

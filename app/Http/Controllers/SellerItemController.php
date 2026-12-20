@@ -24,6 +24,21 @@ class SellerItemController extends Controller
             'products' => $products,
             'categories' => $catalog->categories(),
             'newCategoryOption' => ProductCatalog::NEW_CATEGORY_OPTION,
+            'editProduct' => null,
+        ]);
+    }
+
+    public function edit(string $item, ProductCatalog $catalog): View
+    {
+        $products = $catalog->all();
+        abort_unless(array_key_exists($item, $products), 404);
+
+        return view('seller.items', [
+            'products' => $products,
+            'categories' => $catalog->categories(),
+            'newCategoryOption' => ProductCatalog::NEW_CATEGORY_OPTION,
+            'editProduct' => $products[$item],
+            'editProductId' => $item,
         ]);
     }
 
@@ -35,6 +50,7 @@ class SellerItemController extends Controller
             'category' => ['required', 'string', Rule::in([...array_keys($categories), ProductCatalog::NEW_CATEGORY_OPTION])],
             'new_category' => ['exclude_unless:category,'.ProductCatalog::NEW_CATEGORY_OPTION, 'required', 'string', 'max:50'],
             'description' => ['required', 'string', 'max:500'],
+            'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'image_url' => ['prohibited'],
             'images' => ['nullable', 'array'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -49,6 +65,8 @@ class SellerItemController extends Controller
         }
 
         unset($product['new_category']);
+        $product['price_cents'] = $this->priceToCents((string) $product['price']);
+        unset($product['price']);
         $images = $product['images'] ?? [];
         unset($product['images']);
         $product['image_urls'] = [];
@@ -73,5 +91,33 @@ class SellerItemController extends Controller
         }
 
         return redirect()->route('seller.items.index')->with('success', 'Item added to your store.');
+    }
+
+    public function update(Request $request, string $item, ProductCatalog $catalog): RedirectResponse
+    {
+        $categories = $catalog->categories();
+        $product = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'category' => ['required', 'string', Rule::in(array_keys($categories))],
+            'description' => ['required', 'string', 'max:500'],
+            'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'image_url' => ['prohibited'],
+            'image_urls' => ['prohibited'],
+            'images' => ['prohibited'],
+        ]);
+
+        $product['price_cents'] = $this->priceToCents((string) $product['price']);
+        unset($product['price']);
+
+        abort_unless($catalog->update($item, $product), 404);
+
+        return redirect()->route('seller.items.index')->with('success', 'Item updated.');
+    }
+
+    private function priceToCents(string $price): int
+    {
+        [$whole, $fraction] = array_pad(explode('.', $price, 2), 2, '');
+
+        return ((int) $whole * 100) + (int) str_pad($fraction, 2, '0');
     }
 }

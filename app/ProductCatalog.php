@@ -81,7 +81,7 @@ class ProductCatalog
     }
 
     /**
-     * @return array<string, array{name: string, category: string, description: string, image_url: ?string, image_urls: list<string>}>
+     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>}>
      */
     public function all(): array
     {
@@ -98,6 +98,8 @@ class ProductCatalog
                 || ! is_string($product['category'] ?? null)
                 || ! array_key_exists($product['category'], $categories)
                 || ! is_string($product['description'] ?? null)
+                || ! (is_int($product['price_cents'] ?? null) || ($product['price_cents'] ?? null) === null)
+                || (($product['price_cents'] ?? null) !== null && $product['price_cents'] < 1)
                 || ! (is_string($product['image_url'] ?? null) || ($product['image_url'] ?? null) === null)) {
                 throw new RuntimeException('Firebase product data is invalid.');
             }
@@ -123,13 +125,14 @@ class ProductCatalog
 
             $products[$id]['image_urls'] = $imageUrls;
             $products[$id]['image_url'] = $imageUrls[0] ?? null;
+            $products[$id]['price_cents'] = $product['price_cents'] ?? null;
         }
 
         return $products;
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, image_url: ?string, image_urls: list<string>}  $product
+     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>}  $product
      */
     public function create(array $product): string
     {
@@ -139,5 +142,26 @@ class ProductCatalog
         }
 
         return $id;
+    }
+
+    /**
+     * @param  array{name: string, category: string, description: string, price_cents: int}  $details
+     */
+    public function update(string $id, array $details): bool
+    {
+        [$product, $etag] = $this->database->getWithEtag('products/'.$id);
+        if ($product === null) {
+            return false;
+        }
+
+        if (! is_array($product)) {
+            throw new RuntimeException('Firebase product data is invalid.');
+        }
+
+        if (! $this->database->put('products/'.$id, array_replace($product, $details), $etag)) {
+            throw new RuntimeException('The item changed while it was being edited. Reload and try again.');
+        }
+
+        return true;
     }
 }

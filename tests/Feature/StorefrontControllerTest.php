@@ -17,6 +17,7 @@ class StorefrontControllerTest extends TestCase
                 'name' => 'The Weekend Jacket',
                 'category' => 'jackets',
                 'description' => 'Ready for the weekend.',
+                'price_cents' => 4599,
                 'image_url' => 'https://images.example.com/front.jpg',
                 'image_urls' => [
                     'https://images.example.com/front.jpg',
@@ -33,6 +34,8 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('data-product-name="The Weekend Jacket"', false)
             ->assertSee('data-product-category="JACKETS"', false)
             ->assertSee('data-product-description="Ready for the weekend."', false)
+            ->assertSee('data-product-price="₱45.99"', false)
+            ->assertSee('₱45.99')
             ->assertSee('data-product-images="[&quot;https://images.example.com/front.jpg&quot;,&quot;https://images.example.com/back.jpg&quot;]"', false)
             ->assertSee('data-filter="hoodies"', false)
             ->assertSee('>Hoodies</button>', false)

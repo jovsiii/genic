@@ -41,8 +41,13 @@
                 <div class="seller-page-heading">
                     <div>
                         <div class="eyebrow"><span class="dot"></span> BUILD YOUR COLLECTION</div>
-                        <h1>Add an <em>item.</em></h1>
-                        <p>Add pieces to your storefront. Items appear in the collection as soon as you save them.</p>
+                        @if ($editProduct)
+                            <h1>Edit an <em>item.</em></h1>
+                            <p>Update this item's details. Its existing photos will stay unchanged.</p>
+                        @else
+                            <h1>Add an <em>item.</em></h1>
+                            <p>Add pieces to your storefront. Items appear in the collection as soon as you save them.</p>
+                        @endif
                     </div>
                     <a class="seller-store-link" href="{{ route('home') }}#collection">VIEW STOREFRONT <span aria-hidden="true">↗</span></a>
                 </div>
@@ -51,52 +56,100 @@
                     <p class="seller-notice seller-notice-success" role="status">{{ session('success') }}</p>
                 @endif
 
-                <section class="seller-items-section" aria-labelledby="seller-add-item-heading">
-                    <div class="seller-section-heading">
-                        <div><div class="eyebrow"><span class="dot"></span> NEW PIECE</div><h2 id="seller-add-item-heading">Item details<span>.</span></h2></div>
-                    </div>
+                @if ($editProduct)
+                    @php
+                        $editPrice = $editProduct['price_cents'] === null ? '' : number_format($editProduct['price_cents'] / 100, 2, '.', '');
+                    @endphp
+                    <section class="seller-items-section" aria-labelledby="seller-edit-item-heading">
+                        <div class="seller-section-heading">
+                            <div><div class="eyebrow"><span class="dot"></span> EDIT PIECE</div><h2 id="seller-edit-item-heading">Item details<span>.</span></h2></div>
+                        </div>
 
-                    <form method="POST" action="{{ route('seller.items.store') }}" enctype="multipart/form-data" class="seller-item-form">
-                        @csrf
-                        <div class="seller-item-field">
-                            <label for="name">ITEM NAME</label>
-                            <input id="name" name="name" type="text" value="{{ old('name') }}" maxlength="120" required aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" @error('name') aria-describedby="name-error" @enderror>
-                            @error('name') <p class="field-error" id="name-error" role="alert">{{ $message }}</p> @enderror
+                        <form method="POST" action="{{ route('seller.items.update', $editProductId) }}" class="seller-item-form">
+                            @csrf
+                            @method('PUT')
+                            <div class="seller-item-field">
+                                <label for="edit-item-name">ITEM NAME</label>
+                                <input id="edit-item-name" name="name" type="text" value="{{ old('name', $editProduct['name']) }}" maxlength="120" required aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" @error('name') aria-describedby="edit-item-name-error" @enderror>
+                                @error('name') <p class="field-error" id="edit-item-name-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field">
+                                <label for="edit-item-category">CATEGORY</label>
+                                <select id="edit-item-category" name="category" required aria-invalid="{{ $errors->has('category') ? 'true' : 'false' }}" @error('category') aria-describedby="edit-item-category-error" @enderror>
+                                    @foreach ($categories as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('category', $editProduct['category']) === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                @error('category') <p class="field-error" id="edit-item-category-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field">
+                                <label for="edit-item-price">PRICE <span>(PHP)</span></label>
+                                <input id="edit-item-price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="{{ old('price', $editPrice) }}" required aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="edit-item-price-error" @enderror>
+                                @error('price') <p class="field-error" id="edit-item-price-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field seller-item-field-wide">
+                                <label for="edit-item-description">DESCRIPTION</label>
+                                <textarea id="edit-item-description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="edit-item-description-error" @enderror>{{ old('description', $editProduct['description']) }}</textarea>
+                                @error('description') <p class="field-error" id="edit-item-description-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <p class="field-help seller-item-field-wide">Existing photos are not changed when you edit item details.</p>
+                            <button class="seller-item-submit" type="submit">SAVE CHANGES <span aria-hidden="true">↗</span></button>
+                            <a class="seller-item-cancel" href="{{ route('seller.items.index') }}">CANCEL</a>
+                        </form>
+                    </section>
+                @else
+                    <section class="seller-items-section" aria-labelledby="seller-add-item-heading">
+                        <div class="seller-section-heading">
+                            <div><div class="eyebrow"><span class="dot"></span> NEW PIECE</div><h2 id="seller-add-item-heading">Item details<span>.</span></h2></div>
                         </div>
-                        <div class="seller-item-field">
-                            <label for="category">CATEGORY</label>
-                            <select id="category" name="category" data-new-category-option="{{ $newCategoryOption }}" required aria-invalid="{{ $errors->has('category') ? 'true' : 'false' }}" @error('category') aria-describedby="category-error" @enderror>
-                                @foreach ($categories as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('category', 'tshirts') === $value)>{{ $label }}</option>
-                                @endforeach
-                                <option value="{{ $newCategoryOption }}" @selected(old('category') === $newCategoryOption)>ADD A CATEGORY</option>
-                            </select>
-                            @error('category') <p class="field-error" id="category-error" role="alert">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="seller-item-field seller-item-field-wide" id="new-category-field" hidden>
-                            <label for="new_category">NEW CATEGORY NAME</label>
-                            <input id="new_category" name="new_category" type="text" value="{{ old('new_category') }}" maxlength="50" aria-invalid="{{ $errors->has('new_category') ? 'true' : 'false' }}" aria-describedby="new-category-help @error('new_category') new-category-error @enderror" disabled>
-                            <p class="field-help" id="new-category-help">This category will be saved and available for future items.</p>
-                            @error('new_category') <p class="field-error" id="new-category-error" role="alert">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="seller-item-field seller-item-field-wide">
-                            <label for="description">DESCRIPTION</label>
-                            <textarea id="description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="description-error" @enderror>{{ old('description') }}</textarea>
-                            @error('description') <p class="field-error" id="description-error" role="alert">{{ $message }}</p> @enderror
-                        </div>
-                        <div class="seller-item-field seller-item-field-wide">
-                            <label for="images">UPLOAD ITEM PHOTOS <span>(OPTIONAL, MULTIPLE, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
-                            <input id="images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="images-help @if ($errors->has('images') || $errors->has('images.*')) images-error @endif">
-                            <p class="field-help" id="images-help">Choose as many photos as you need. Preview them below and remove any that are wrong before adding the item.</p>
-                            @if ($errors->has('images') || $errors->has('images.*'))
-                                <p class="field-error" id="images-error" role="alert">{{ $errors->first('images') ?: $errors->first('images.*') }}</p>
-                            @endif
-                            <p class="field-help" id="image-selection-status" role="status" aria-live="polite"></p>
-                            <div class="seller-image-previews" id="image-previews" role="list" aria-label="Selected item photos" aria-live="polite" hidden></div>
-                        </div>
-                        <button class="seller-item-submit" type="submit">ADD TO STOREFRONT <span aria-hidden="true">↗</span></button>
-                    </form>
-                </section>
+
+                        <form method="POST" action="{{ route('seller.items.store') }}" enctype="multipart/form-data" class="seller-item-form">
+                            @csrf
+                            <div class="seller-item-field">
+                                <label for="name">ITEM NAME</label>
+                                <input id="name" name="name" type="text" value="{{ old('name') }}" maxlength="120" required aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" @error('name') aria-describedby="name-error" @enderror>
+                                @error('name') <p class="field-error" id="name-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field">
+                                <label for="category">CATEGORY</label>
+                                <select id="category" name="category" data-new-category-option="{{ $newCategoryOption }}" required aria-invalid="{{ $errors->has('category') ? 'true' : 'false' }}" @error('category') aria-describedby="category-error" @enderror>
+                                    @foreach ($categories as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('category', 'tshirts') === $value)>{{ $label }}</option>
+                                    @endforeach
+                                    <option value="{{ $newCategoryOption }}" @selected(old('category') === $newCategoryOption)>ADD A CATEGORY</option>
+                                </select>
+                                @error('category') <p class="field-error" id="category-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field">
+                                <label for="price">PRICE <span>(PHP)</span></label>
+                                <input id="price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="{{ old('price') }}" required aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="price-error" @enderror>
+                                @error('price') <p class="field-error" id="price-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field seller-item-field-wide" id="new-category-field" hidden>
+                                <label for="new_category">NEW CATEGORY NAME</label>
+                                <input id="new_category" name="new_category" type="text" value="{{ old('new_category') }}" maxlength="50" aria-invalid="{{ $errors->has('new_category') ? 'true' : 'false' }}" aria-describedby="new-category-help @error('new_category') new-category-error @enderror" disabled>
+                                <p class="field-help" id="new-category-help">This category will be saved and available for future items.</p>
+                                @error('new_category') <p class="field-error" id="new-category-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field seller-item-field-wide">
+                                <label for="description">DESCRIPTION</label>
+                                <textarea id="description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="description-error" @enderror>{{ old('description') }}</textarea>
+                                @error('description') <p class="field-error" id="description-error" role="alert">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="seller-item-field seller-item-field-wide">
+                                <label for="images">UPLOAD ITEM PHOTOS <span>(OPTIONAL, MULTIPLE, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
+                                <input id="images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="images-help @if ($errors->has('images') || $errors->has('images.*')) images-error @endif">
+                                <p class="field-help" id="images-help">Choose as many photos as you need. Preview them below and remove any that are wrong before adding the item.</p>
+                                @if ($errors->has('images') || $errors->has('images.*'))
+                                    <p class="field-error" id="images-error" role="alert">{{ $errors->first('images') ?: $errors->first('images.*') }}</p>
+                                @endif
+                                <p class="field-help" id="image-selection-status" role="status" aria-live="polite"></p>
+                                <div class="seller-image-previews" id="image-previews" role="list" aria-label="Selected item photos" aria-live="polite" hidden></div>
+                            </div>
+                            <button class="seller-item-submit" type="submit">ADD TO STOREFRONT <span aria-hidden="true">↗</span></button>
+                        </form>
+                    </section>
+                @endif
 
                 <section class="seller-items-section" aria-labelledby="seller-items-heading">
                     <div class="seller-section-heading">
@@ -105,7 +158,7 @@
                     </div>
                     @if (count($products) > 0)
                         <div class="seller-product-grid">
-                            @foreach ($products as $product)
+                            @foreach ($products as $id => $product)
                                 <article class="seller-product-card">
                                     <div class="seller-product-image">
                                         @if ($product['image_url'])
@@ -117,7 +170,13 @@
                                     <div class="seller-product-details">
                                         <span class="seller-field-label">{{ $categories[$product['category']] }}</span>
                                         <h3>{{ $product['name'] }}</h3>
+                                        @if ($product['price_cents'] !== null)
+                                            <p class="seller-product-price">₱{{ number_format($product['price_cents'] / 100, 2) }}</p>
+                                        @else
+                                            <p class="seller-product-price seller-product-price-missing">PRICE NOT SET</p>
+                                        @endif
                                         <p>{{ $product['description'] }}</p>
+                                        <a class="seller-product-edit" href="{{ route('seller.items.edit', $id) }}">EDIT ITEM</a>
                                     </div>
                                 </article>
                             @endforeach
