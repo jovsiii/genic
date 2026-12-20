@@ -25,6 +25,10 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('>ALL PIECES</button>', false)
             ->assertSee('The Weekend Jacket')
             ->assertSee('data-category="jackets"', false)
+            ->assertSee('data-product-name="The Weekend Jacket"', false)
+            ->assertSee('data-product-category="JACKETS"', false)
+            ->assertSee('data-product-description="Ready for the weekend."', false)
+            ->assertSee('id="product-details-dialog"', false)
             ->assertDontSee('The Everyday Hoodie')
             ->assertSee('JACKETS');
     }

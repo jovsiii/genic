@@ -97,18 +97,50 @@
             <div class="product-grid">
                 @foreach ($products as $product)
                     <article class="product-card" data-category="{{ $product['category'] }}">
-                        <div class="product-image">
-                            @if ($product['image_url'])
-                                <img @if ($product['seller_item'] ?? false) class="seller-product-photo" @endif src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
-                            @else
-                                <div class="product-placeholder">IMAGE COMING SOON</div>
-                            @endif
-                            <span class="product-tag">{{ $product['label'] }}</span>
+                        <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog"
+                            data-product-name="{{ $product['name'] }}"
+                            data-product-category="{{ $product['label'] }}"
+                            data-product-description="{{ $product['description'] }}"
+                            data-product-image="{{ $product['image_url'] ?? '' }}">
+                            <span class="product-image">
+                                @if ($product['image_url'])
+                                    <img @if ($product['seller_item'] ?? false) class="seller-product-photo" @endif src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
+                                @else
+                                    <span class="product-placeholder">IMAGE COMING SOON</span>
+                                @endif
+                                <span class="product-tag">{{ $product['label'] }}</span>
+                            </span>
+                        </button>
+                        <div class="product-details">
+                            <div>
+                                <h3>
+                                    <button class="product-trigger product-title-trigger" type="button" aria-haspopup="dialog"
+                                        data-product-name="{{ $product['name'] }}"
+                                        data-product-category="{{ $product['label'] }}"
+                                        data-product-description="{{ $product['description'] }}"
+                                        data-product-image="{{ $product['image_url'] ?? '' }}">{{ $product['name'] }}</button>
+                                </h3>
+                                <p>{{ $product['description'] }}</p>
+                            </div>
+                            <span>0{{ $loop->iteration }}</span>
                         </div>
-                        <div class="product-details"><div><h3>{{ $product['name'] }}</h3><p>{{ $product['description'] }}</p></div><span>0{{ $loop->iteration }}</span></div>
                     </article>
                 @endforeach
             </div>
+            <dialog class="product-dialog" id="product-details-dialog" aria-labelledby="product-dialog-title">
+                <div class="product-dialog-layout">
+                    <div class="product-dialog-image">
+                        <img id="product-dialog-photo" alt="" hidden>
+                        <div class="product-placeholder" id="product-dialog-placeholder" hidden>IMAGE COMING SOON</div>
+                    </div>
+                    <div class="product-dialog-content">
+                        <button class="product-dialog-close" type="button" aria-label="Close item details">&times;</button>
+                        <span class="product-dialog-category" id="product-dialog-category"></span>
+                        <h2 id="product-dialog-title"></h2>
+                        <p id="product-dialog-description"></p>
+                    </div>
+                </div>
+            </dialog>
             <p class="collection-footnote">A LITTLE SOMETHING FOR EVERY DAY <span>✳</span> MADE TO BE WORN YOUR WAY</p>
         </section>
 
