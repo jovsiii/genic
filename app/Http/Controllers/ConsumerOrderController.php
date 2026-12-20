@@ -6,6 +6,7 @@ use App\FirebaseDatabase;
 use App\ProductCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +18,9 @@ class ConsumerOrderController extends Controller
     public function __construct(
         private ProductCatalog $catalog,
         private FirebaseDatabase $database,
-    ) {}
+    ) {
+        abort_if(Gate::allows('manage-seller-orders'), 403);
+    }
 
     public function cart(): View
     {

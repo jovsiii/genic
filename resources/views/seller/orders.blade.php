@@ -20,8 +20,7 @@
             <nav aria-label="Seller navigation" class="seller-nav">
                 <a class="seller-nav-current" href="{{ route('seller.orders.index') }}" aria-current="page"><span aria-hidden="true">▦</span> Orders <span>↗</span></a>
                 <a href="{{ route('seller.items.index') }}"><span aria-hidden="true">＋</span> Items</a>
-                <a href="{{ route('home') }}#collection"><span aria-hidden="true">↗</span> Shop storefront</a>
-                <a href="{{ route('cart') }}"><span aria-hidden="true">▢</span> Cart ({{ collect(session('cart', []))->sum() }})</a>
+                <a href="{{ route('home') }}#collection"><span aria-hidden="true">↗</span> View storefront</a>
             </nav>
             <div class="seller-sidebar-footer">
                 <span>THE GENIC WAY</span>

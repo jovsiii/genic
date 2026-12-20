@@ -43,25 +43,27 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
         productDialogPrice.textContent = productPrice;
         productDialogPrice.hidden = productPrice === '';
         productDialogDescription.textContent = productDescription;
-        productDialogAddForm.hidden = productId === '' || productPrice === '';
-        productDialogProductId.value = productId;
-        productDialogSize.replaceChildren();
-        productDialogSizeField.hidden = productSizes.length === 0;
-        productDialogSize.disabled = productSizes.length === 0;
-        productDialogSize.required = productSizes.length > 0;
+        if (productDialogAddForm) {
+            productDialogAddForm.hidden = productId === '' || productPrice === '';
+            productDialogProductId.value = productId;
+            productDialogSize.replaceChildren();
+            productDialogSizeField.hidden = productSizes.length === 0;
+            productDialogSize.disabled = productSizes.length === 0;
+            productDialogSize.required = productSizes.length > 0;
 
-        if (productSizes.length > 0) {
-            const placeholder = document.createElement('option');
-            placeholder.value = '';
-            placeholder.textContent = 'SELECT SIZE';
-            productDialogSize.append(placeholder);
+            if (productSizes.length > 0) {
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = 'SELECT SIZE';
+                productDialogSize.append(placeholder);
 
-            productSizes.forEach((size) => {
-                const option = document.createElement('option');
-                option.value = size;
-                option.textContent = size;
-                productDialogSize.append(option);
-            });
+                productSizes.forEach((size) => {
+                    const option = document.createElement('option');
+                    option.value = size;
+                    option.textContent = size;
+                    productDialogSize.append(option);
+                });
+            }
         }
 
         productDialogPhoto.hidden = productImages.length === 0;

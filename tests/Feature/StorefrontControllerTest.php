@@ -4,11 +4,44 @@ namespace Tests\Feature;
 
 use App\FirebaseDatabase;
 use App\ProductCatalog;
+use Illuminate\Auth\GenericUser;
 use Mockery;
 use Tests\TestCase;
 
 class StorefrontControllerTest extends TestCase
 {
+    public function test_seller_does_not_see_customer_cart_controls_on_the_storefront(): void
+    {
+        config(['auth.providers.users.driver' => 'firebase', 'services.firebase.seller_uid' => 'owner']);
+        $this->actingAs(new GenericUser([
+            'id' => 'owner',
+            'firebase_uid' => 'owner',
+            'name' => 'Store Owner',
+            'email' => 'owner@example.com',
+        ]));
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('categories')->once()->andReturn(ProductCatalog::CATEGORIES);
+        $catalog->shouldReceive('all')->once()->andReturn([
+            'item1' => [
+                'name' => 'The Weekend Jacket',
+                'category' => 'jackets',
+                'description' => 'Ready for the weekend.',
+                'price_cents' => 4599,
+                'image_url' => null,
+                'image_urls' => [],
+                'sizes' => ['M'],
+            ],
+        ]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('The Weekend Jacket')
+            ->assertDontSee('CART (0)')
+            ->assertDontSee(route('cart'), false)
+            ->assertDontSee('ADD TO CART')
+            ->assertDontSee('name="size"', false);
+    }
+
     public function test_legacy_items_without_sizes_still_appear_without_size_options(): void
     {
         $database = Mockery::mock(FirebaseDatabase::class);

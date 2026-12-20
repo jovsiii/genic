@@ -25,7 +25,7 @@ class ConsumerOrderControllerTest extends TestCase
             ->assertSessionHas('cart', ['item1' => 2]);
     }
 
-    public function test_seller_account_can_add_a_storefront_item_to_the_cart(): void
+    public function test_seller_account_cannot_access_the_customer_cart(): void
     {
         config(['auth.providers.users.driver' => 'firebase', 'services.firebase.seller_uid' => 'owner']);
         $this->actingAs(new GenericUser([
@@ -35,15 +35,14 @@ class ConsumerOrderControllerTest extends TestCase
             'email' => 'owner@example.com',
         ]));
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('all')->twice()->andReturn(['item1' => $this->product()]);
+        $catalog->shouldNotReceive('all');
         $this->app->instance(ProductCatalog::class, $catalog);
 
-        $this->get(route('cart'))->assertOk();
+        $this->get(route('cart'))->assertForbidden();
         $this->post(route('cart.items.store'), [
             'product_id' => 'item1',
             'quantity' => 1,
-        ])->assertRedirect(route('cart'))
-            ->assertSessionHas('cart', ['item1' => 1]);
+        ])->assertForbidden();
     }
 
     public function test_customer_cannot_add_an_item_without_a_price(): void
