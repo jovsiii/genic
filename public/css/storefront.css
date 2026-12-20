@@ -115,6 +115,14 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-item-field label{font-size:10px;font-weight:700;letter-spacing:.1em;color:#d0d6ca}
 .seller-item-field label span{color:#aab3a4;font-size:9px}
 .seller-item-field input,.seller-item-field select,.seller-item-field textarea{width:100%;min-height:48px;padding:12px 14px;border:1px solid #596052;border-radius:0;background:#101310;color:var(--ink);font:inherit}
+.seller-image-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.seller-image-previews[hidden]{display:none}
+.seller-image-preview{min-width:0;border:1px solid #596052;background:#101310}
+.seller-image-preview img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.seller-image-preview-name{display:block;padding:8px 8px 0;color:#d0d6ca;font-size:11px;overflow-wrap:anywhere}
+.seller-image-preview-remove{width:calc(100% - 16px);min-height:34px;margin:8px;padding:6px;border:1px solid #a56c6c;background:#211817;color:#f0bbbb;font-size:10px;font-weight:700;letter-spacing:.06em;cursor:pointer}
+.seller-image-preview-remove:hover{background:#3d2928}
+.seller-image-preview-remove:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
 .seller-item-field textarea{min-height:112px;resize:vertical}
 .seller-item-field input:focus,.seller-item-field select:focus,.seller-item-field textarea:focus{outline:2px solid var(--lime);outline-offset:2px}
 .seller-item-field [aria-invalid=true]{border-color:#f1a4a4}
