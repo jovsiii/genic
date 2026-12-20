@@ -138,6 +138,7 @@
                         <span class="product-dialog-category" id="product-dialog-category"></span>
                         <h2 id="product-dialog-title"></h2>
                         <p id="product-dialog-description"></p>
+                        <div class="product-dialog-note"><span aria-hidden="true">✳</span> MADE FOR YOUR EVERY DAY</div>
                     </div>
                 </div>
             </dialog>
