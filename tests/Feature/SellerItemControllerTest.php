@@ -52,6 +52,8 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('aria-label="Selected item photos"', false)
             ->assertSee('remove any that are wrong before adding the item')
             ->assertSee('js/seller-items.js', false)
+            ->assertDontSee('name="image_url"', false)
+            ->assertDontSee('IMAGE URL')
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertSee('name="category"', false)
@@ -82,7 +84,6 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
-            'image_url' => 'https://images.example.com/new-tee.jpg',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -92,8 +93,8 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
-            'image_url' => 'https://images.example.com/new-tee.jpg',
-            'image_urls' => ['https://images.example.com/new-tee.jpg'],
+            'image_urls' => [],
+            'image_url' => null,
         ], $savedProduct);
     }
 
@@ -233,7 +234,7 @@ class SellerItemControllerTest extends TestCase
         ]);
     }
 
-    public function test_item_creation_rejects_non_https_image_urls(): void
+    public function test_item_creation_rejects_url_based_images(): void
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
@@ -245,8 +246,8 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
-            'image_url' => 'http://images.example.com/new-tee.jpg',
-        ])->assertSessionHasErrors(['image_url' => 'The image url field must be a valid URL.']);
+            'image_url' => 'https://images.example.com/new-tee.jpg',
+        ])->assertSessionHasErrors(['image_url' => 'The image url field is prohibited.']);
     }
 
     public function test_owner_can_upload_a_picture_and_see_it_on_the_storefront(): void
@@ -343,7 +344,7 @@ class SellerItemControllerTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->hasFile('file', 'side image data', 'product-image'));
     }
 
-    public function test_an_image_and_url_cannot_both_be_supplied(): void
+    public function test_item_creation_rejects_url_images_when_uploaded_photos_are_present(): void
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
@@ -360,7 +361,7 @@ class SellerItemControllerTest extends TestCase
             'description' => 'A tee.',
             'image_url' => 'https://example.com/image.jpg',
             'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
-        ])->assertSessionHasErrors('images');
+        ])->assertSessionHasErrors('image_url');
     }
 
     public function test_a_failed_picture_upload_does_not_save_the_item(): void

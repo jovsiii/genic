@@ -35,8 +35,8 @@ class SellerItemController extends Controller
             'category' => ['required', 'string', Rule::in([...array_keys($categories), ProductCatalog::NEW_CATEGORY_OPTION])],
             'new_category' => ['exclude_unless:category,'.ProductCatalog::NEW_CATEGORY_OPTION, 'required', 'string', 'max:50'],
             'description' => ['required', 'string', 'max:500'],
-            'image_url' => ['nullable', 'url:https', 'max:2048'],
-            'images' => ['nullable', 'array', 'prohibits:image_url'],
+            'image_url' => ['prohibited'],
+            'images' => ['nullable', 'array'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
@@ -52,7 +52,7 @@ class SellerItemController extends Controller
         $images = $product['images'] ?? [];
         unset($product['images']);
         $product['image_urls'] = [];
-        $product['image_url'] ??= null;
+        $product['image_url'] = null;
         $imageIds = [];
 
         try {
@@ -60,10 +60,6 @@ class SellerItemController extends Controller
                 $imageId = (string) Str::uuid();
                 $imageIds[] = $imageId;
                 $product['image_urls'][] = $storage->uploadProductImage($imageId, $image);
-            }
-
-            if ($product['image_urls'] === [] && $product['image_url'] !== null) {
-                $product['image_urls'][] = $product['image_url'];
             }
 
             $product['image_url'] = $product['image_urls'][0] ?? null;

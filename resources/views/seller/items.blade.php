@@ -87,17 +87,12 @@
                         <div class="seller-item-field seller-item-field-wide">
                             <label for="images">UPLOAD ITEM PHOTOS <span>(OPTIONAL, MULTIPLE, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
                             <input id="images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="images-help @if ($errors->has('images') || $errors->has('images.*')) images-error @endif">
-                            <p class="field-help" id="images-help">Choose as many photos as you need. Preview them below and remove any that are wrong before adding the item, or enter one image URL instead.</p>
+                            <p class="field-help" id="images-help">Choose as many photos as you need. Preview them below and remove any that are wrong before adding the item.</p>
                             @if ($errors->has('images') || $errors->has('images.*'))
                                 <p class="field-error" id="images-error" role="alert">{{ $errors->first('images') ?: $errors->first('images.*') }}</p>
                             @endif
                             <p class="field-help" id="image-selection-status" role="status" aria-live="polite"></p>
                             <div class="seller-image-previews" id="image-previews" role="list" aria-label="Selected item photos" aria-live="polite" hidden></div>
-                        </div>
-                        <div class="seller-item-field seller-item-field-wide">
-                            <label for="image_url">IMAGE URL <span>(OPTIONAL, HTTPS ONLY)</span></label>
-                            <input id="image_url" name="image_url" type="url" value="{{ old('image_url') }}" maxlength="2048" placeholder="https://example.com/item.jpg" aria-invalid="{{ $errors->has('image_url') ? 'true' : 'false' }}" @error('image_url') aria-describedby="image-url-error" @enderror>
-                            @error('image_url') <p class="field-error" id="image-url-error" role="alert">{{ $message }}</p> @enderror
                         </div>
                         <button class="seller-item-submit" type="submit">ADD TO STOREFRONT <span aria-hidden="true">↗</span></button>
                     </form>
