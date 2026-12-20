@@ -173,8 +173,10 @@
                                     <label for="product-dialog-size">SIZE</label>
                                     <select id="product-dialog-size" name="size" disabled></select>
                                 </div>
-                                <label for="product-dialog-quantity">QUANTITY</label>
-                                <input type="number" id="product-dialog-quantity" name="quantity" value="1" min="1" max="99">
+                                <div class="product-dialog-quantity-field">
+                                    <label for="product-dialog-quantity">QUANTITY</label>
+                                    <input type="number" id="product-dialog-quantity" name="quantity" value="1" min="1" max="99">
+                                </div>
                                 <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
                             </form>
                         @endcannot
