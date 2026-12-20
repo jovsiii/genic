@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\FirebaseDatabase;
 use App\ProductCatalog;
+use Illuminate\Auth\GenericUser;
 use Mockery;
 use Tests\TestCase;
 
@@ -22,6 +23,27 @@ class ConsumerOrderControllerTest extends TestCase
             'quantity' => 2,
         ])->assertRedirect(route('cart'))
             ->assertSessionHas('cart', ['item1' => 2]);
+    }
+
+    public function test_seller_account_can_add_a_storefront_item_to_the_cart(): void
+    {
+        config(['auth.providers.users.driver' => 'firebase', 'services.firebase.seller_uid' => 'owner']);
+        $this->actingAs(new GenericUser([
+            'id' => 'owner',
+            'firebase_uid' => 'owner',
+            'name' => 'Store Owner',
+            'email' => 'owner@example.com',
+        ]));
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->twice()->andReturn(['item1' => $this->product()]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->get(route('cart'))->assertOk();
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+        ])->assertRedirect(route('cart'))
+            ->assertSessionHas('cart', ['item1' => 1]);
     }
 
     public function test_customer_cannot_add_an_item_without_a_price(): void

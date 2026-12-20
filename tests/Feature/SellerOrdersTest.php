@@ -59,7 +59,9 @@ class SellerOrdersTest extends TestCase
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('ACCEPT')->assertSee('REJECT')
             ->assertSee('alex@example.com')->assertSee('09171234567')
             ->assertSee('123 Example Street, Quezon City')
-            ->assertSee('₱45.99')->assertSee('₱91.98')->assertSee('Payment: Unpaid');
+            ->assertSee('₱45.99')->assertSee('₱91.98')->assertSee('Payment: Unpaid')
+            ->assertSee('Shop storefront')->assertSee('Cart (0)')
+            ->assertSee('href="'.route('cart').'"', false);
     }
 
     public function test_owner_can_accept_or_reject_pending_orders(): void

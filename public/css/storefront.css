@@ -343,5 +343,6 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
     .cart-header-link{font-size:8px}
 }
 @media(max-width:600px){.seller-item-form,.seller-product-grid{grid-template-columns:1fr}.seller-item-field-wide,.seller-item-submit{grid-column:auto}}
+@media(max-width:420px){.seller-nav{max-width:calc(100% - 68px);flex-wrap:wrap;justify-content:flex-end}.seller-nav a{white-space:nowrap}}
 @media(max-width:600px){.product-dialog{width:calc(100vw - 24px);max-height:calc(100vh - 24px)}.product-dialog-layout{grid-template-columns:1fr}.product-dialog-image{aspect-ratio:4/3}.product-dialog-thumbnails{gap:8px;padding:10px}.product-dialog-thumbnail{flex-basis:58px;width:58px;height:58px}.product-dialog-content{min-height:290px;padding:34px 26px}.product-dialog-close{top:14px;right:14px;width:38px;height:38px}.product-dialog-content h2{max-width:calc(100% - 35px);margin-top:18px;font-size:38px}.product-dialog-note{margin-top:30px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.product-image img{transition:none}}
