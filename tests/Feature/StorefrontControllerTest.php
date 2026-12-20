@@ -25,6 +25,8 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('>ALL PIECES</button>', false)
             ->assertSee('The Weekend Jacket')
             ->assertSee('data-category="jackets"', false)
+            ->assertSee('The Everyday Hoodie')
+            ->assertSee('/images/genic-everyday-hoodie.png', false)
             ->assertSee('JACKETS');
     }
 }
