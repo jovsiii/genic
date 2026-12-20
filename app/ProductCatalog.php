@@ -19,7 +19,7 @@ class ProductCatalog
     public function __construct(private FirebaseDatabase $database) {}
 
     /**
-     * @return array<string, array{name: string, category: string, description: string, image_url: ?string}>
+     * @return array<string, array{name: string, category: string, description: string, image_url: ?string, image_urls: list<string>}>
      */
     public function all(): array
     {
@@ -38,14 +38,35 @@ class ProductCatalog
                 || ! (is_string($product['image_url'] ?? null) || ($product['image_url'] ?? null) === null)) {
                 throw new RuntimeException('Firebase product data is invalid.');
             }
-            $products[$id]['image_url'] = $product['image_url'] ?? null;
+
+            if (array_key_exists('image_urls', $product)) {
+                $imageUrls = $product['image_urls'];
+                if (! is_array($imageUrls) || ! array_is_list($imageUrls)) {
+                    throw new RuntimeException('Firebase product image data is invalid.');
+                }
+
+                foreach ($imageUrls as $imageUrl) {
+                    if (! is_string($imageUrl)) {
+                        throw new RuntimeException('Firebase product image data is invalid.');
+                    }
+                }
+            } else {
+                $imageUrls = ($product['image_url'] ?? null) === null ? [] : [$product['image_url']];
+            }
+
+            if ($imageUrls === [] && ($product['image_url'] ?? null) !== null) {
+                $imageUrls[] = $product['image_url'];
+            }
+
+            $products[$id]['image_urls'] = $imageUrls;
+            $products[$id]['image_url'] = $imageUrls[0] ?? null;
         }
 
         return $products;
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, image_url: ?string}  $product
+     * @param  array{name: string, category: string, description: string, image_url: ?string, image_urls: list<string>}  $product
      */
     public function create(array $product): string
     {

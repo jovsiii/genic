@@ -29,23 +29,32 @@ class SellerItemController extends Controller
             'category' => ['required', 'string', Rule::in(array_keys(ProductCatalog::CATEGORIES))],
             'description' => ['required', 'string', 'max:500'],
             'image_url' => ['nullable', 'url:https', 'max:2048'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'prohibits:image_url'],
+            'images' => ['nullable', 'array', 'prohibits:image_url'],
+            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
-        $image = $product['image'] ?? null;
-        unset($product['image']);
+        $images = $product['images'] ?? [];
+        unset($product['images']);
+        $product['image_urls'] = [];
         $product['image_url'] ??= null;
-        $imageId = null;
-        if ($image !== null) {
-            $imageId = (string) Str::uuid();
-            $product['image_url'] = $storage->uploadProductImage($imageId, $image);
-        }
+        $imageIds = [];
 
         try {
+            foreach ($images as $image) {
+                $imageId = (string) Str::uuid();
+                $imageIds[] = $imageId;
+                $product['image_urls'][] = $storage->uploadProductImage($imageId, $image);
+            }
+
+            if ($product['image_urls'] === [] && $product['image_url'] !== null) {
+                $product['image_urls'][] = $product['image_url'];
+            }
+
+            $product['image_url'] = $product['image_urls'][0] ?? null;
             $catalog->create($product);
         } catch (Throwable $exception) {
-            if ($imageId !== null) {
-                Log::warning('A Cloudinary product image may need cleanup after the product save failed.', ['image_id' => $imageId]);
+            foreach ($imageIds as $imageId) {
+                Log::warning('A Cloudinary product image may need cleanup after item creation failed.', ['image_id' => $imageId]);
             }
 
             throw $exception;

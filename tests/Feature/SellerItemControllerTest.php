@@ -8,6 +8,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Mockery;
 use Tests\TestCase;
@@ -44,6 +45,8 @@ class SellerItemControllerTest extends TestCase
         $this->get(route('seller.items.index'))->assertOk()
             ->assertSee('Item details')
             ->assertSee('Added items')
+            ->assertSee('name="images[]"', false)
+            ->assertSee('multiple', false)
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertSee('name="category"', false)
@@ -81,6 +84,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
             'image_url' => 'https://images.example.com/new-tee.jpg',
+            'image_urls' => ['https://images.example.com/new-tee.jpg'],
         ], $savedProduct);
     }
 
@@ -151,13 +155,15 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Picture Tee',
             'category' => 'tshirts',
             'description' => 'A new tee.',
-            'image' => $image,
+            'images' => [$image],
         ])->assertRedirect(route('seller.items.index'))->assertSessionHas('success');
 
         $this->assertSame($url, array_values($saved)[0]['image_url']);
+        $this->assertSame([$url], array_values($saved)[0]['image_urls']);
         $this->get(route('home'))->assertOk()
             ->assertSee('Picture Tee')
-            ->assertSee('class="seller-product-photo"  src="'.$url.'"', false);
+            ->assertSee('class="seller-product-photo"  src="'.$url.'"', false)
+            ->assertSee('data-product-images="[&quot;'.$url.'&quot;]"', false);
 
         Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
             && $request->hasHeader('Authorization', 'Basic '.base64_encode('test-key:test-secret'))
@@ -165,6 +171,56 @@ class SellerItemControllerTest extends TestCase
             && collect($request->data())->contains(fn (array $part): bool => $part['name'] === 'public_id'
                 && str_starts_with($part['contents'], 'product-images/')
                 && Str::isUuid(substr($part['contents'], strlen('product-images/')))));
+    }
+
+    public function test_owner_can_upload_multiple_photos_and_show_them_in_the_consumer_gallery(): void
+    {
+        $this->asOwner();
+        $this->configureCloudinary();
+        Http::preventStrayRequests();
+        $frontUrl = 'https://res.cloudinary.com/test-cloud/image/upload/product-images/front.png';
+        $backUrl = 'https://res.cloudinary.com/test-cloud/image/upload/product-images/back.png';
+        $sideUrl = 'https://res.cloudinary.com/test-cloud/image/upload/product-images/side.png';
+        Http::fakeSequence('https://api.cloudinary.com/v1_1/test-cloud/image/upload')
+            ->push(['secure_url' => $frontUrl])
+            ->push(['secure_url' => $backUrl])
+            ->push(['secure_url' => $sideUrl]);
+        $savedProduct = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $product) use (&$savedProduct): bool {
+                $savedProduct = $product;
+
+                return str_starts_with($path, 'products/');
+            })
+            ->andReturn(true);
+        $database->shouldReceive('get')->once()->with('products')->andReturnUsing(
+            function () use (&$savedProduct): array {
+                return ['item1' => $savedProduct];
+            },
+        );
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Two-Sided Jacket',
+            'category' => 'jackets',
+            'description' => 'A jacket with photos of both sides.',
+            'images' => [
+                UploadedFile::fake()->createWithContent('front.png', 'front image data'),
+                UploadedFile::fake()->createWithContent('back.png', 'back image data'),
+                UploadedFile::fake()->createWithContent('side.png', 'side image data'),
+            ],
+        ])->assertRedirect(route('seller.items.index'))->assertSessionHas('success');
+
+        $this->assertSame($frontUrl, $savedProduct['image_url']);
+        $this->assertSame([$frontUrl, $backUrl, $sideUrl], $savedProduct['image_urls']);
+        $this->get(route('home'))->assertOk()
+            ->assertSee('data-product-images="[&quot;'.$frontUrl.'&quot;,&quot;'.$backUrl.'&quot;,&quot;'.$sideUrl.'&quot;]"', false);
+
+        Http::assertSentCount(3);
+        Http::assertSent(fn (Request $request): bool => $request->hasFile('file', 'front image data', 'product-image'));
+        Http::assertSent(fn (Request $request): bool => $request->hasFile('file', 'back image data', 'product-image'));
+        Http::assertSent(fn (Request $request): bool => $request->hasFile('file', 'side image data', 'product-image'));
     }
 
     public function test_an_image_and_url_cannot_both_be_supplied(): void
@@ -179,8 +235,8 @@ class SellerItemControllerTest extends TestCase
             'category' => 'tshirts',
             'description' => 'A tee.',
             'image_url' => 'https://example.com/image.jpg',
-            'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
-        ])->assertSessionHasErrors('image');
+            'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
+        ])->assertSessionHasErrors('images');
     }
 
     public function test_a_failed_picture_upload_does_not_save_the_item(): void
@@ -197,9 +253,36 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
-            'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
+            'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertInternalServerError();
         Http::assertSentCount(1);
+    }
+
+    public function test_a_partial_gallery_upload_does_not_save_and_logs_images_for_cleanup(): void
+    {
+        $this->asOwner();
+        $this->configureCloudinary();
+        Http::preventStrayRequests();
+        Http::fakeSequence('https://api.cloudinary.com/v1_1/test-cloud/image/upload')
+            ->push(['secure_url' => 'https://res.cloudinary.com/test-cloud/image/upload/product-images/front.png'])
+            ->push([], 503);
+        Log::spy();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'Two-Sided Jacket',
+            'category' => 'jackets',
+            'description' => 'A jacket with photos of both sides.',
+            'images' => [
+                UploadedFile::fake()->createWithContent('front.png', 'front image data'),
+                UploadedFile::fake()->createWithContent('back.png', 'back image data'),
+            ],
+        ])->assertInternalServerError();
+
+        Http::assertSentCount(2);
+        Log::shouldHaveReceived('warning')->twice();
     }
 
     public function test_a_missing_cloudinary_configuration_does_not_save_the_item(): void
@@ -215,7 +298,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
-            'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
+            'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertInternalServerError();
         Http::assertNothingSent();
     }
@@ -234,7 +317,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
-            'image' => UploadedFile::fake()->createWithContent('tee.png', 'image data'),
+            'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertInternalServerError();
         Http::assertSentCount(1);
     }
@@ -248,11 +331,11 @@ class SellerItemControllerTest extends TestCase
         $details = ['name' => 'Tee', 'category' => 'tshirts', 'description' => 'A tee.'];
 
         $this->post(route('seller.items.store'), $details + [
-            'image' => UploadedFile::fake()->createWithContent('document.txt', 'not an image'),
-        ])->assertSessionHasErrors('image');
+            'images' => [UploadedFile::fake()->createWithContent('document.txt', 'not an image')],
+        ])->assertSessionHasErrors('images.0');
         $this->post(route('seller.items.store'), $details + [
-            'image' => UploadedFile::fake()->createWithContent('large.png', 'image data')->size(2049),
-        ])->assertSessionHasErrors('image');
+            'images' => [UploadedFile::fake()->createWithContent('large.png', 'image data')->size(2049)],
+        ])->assertSessionHasErrors('images.0');
     }
 
     public function test_a_text_file_disguised_as_a_picture_is_rejected(): void
@@ -268,8 +351,8 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Tee',
             'category' => 'tshirts',
             'description' => 'A tee.',
-            'image' => $disguisedFile,
-        ])->assertSessionHasErrors('image');
+            'images' => [$disguisedFile],
+        ])->assertSessionHasErrors('images.0');
     }
 
     public function test_items_without_a_firebase_image_url_still_display(): void
@@ -282,6 +365,25 @@ class SellerItemControllerTest extends TestCase
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->get(route('seller.items.index'))->assertOk()->assertSee('No Picture')->assertSee('IMAGE COMING SOON');
+    }
+
+    public function test_legacy_single_photo_products_remain_in_the_consumer_gallery(): void
+    {
+        $url = 'https://images.example.com/legacy-tee.jpg';
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('products')->andReturn([
+            'item1' => [
+                'name' => 'Legacy Tee',
+                'category' => 'tshirts',
+                'description' => 'An older catalog item.',
+                'image_url' => $url,
+            ],
+        ]);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('Legacy Tee')
+            ->assertSee('data-product-images="[&quot;'.$url.'&quot;]"', false);
     }
 
     private function configureCloudinary(): void

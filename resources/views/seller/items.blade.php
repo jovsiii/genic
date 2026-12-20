@@ -78,10 +78,12 @@
                             @error('description') <p class="field-error" id="description-error" role="alert">{{ $message }}</p> @enderror
                         </div>
                         <div class="seller-item-field seller-item-field-wide">
-                            <label for="image">UPLOAD PICTURE <span>(OPTIONAL, JPG, PNG OR WEBP; MAX 2 MB)</span></label>
-                            <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-invalid="{{ $errors->has('image') ? 'true' : 'false' }}" aria-describedby="image-help @error('image') image-error @enderror">
-                            <p class="field-help" id="image-help">Upload a picture or enter an image URL below, not both.</p>
-                            @error('image') <p class="field-error" id="image-error" role="alert">{{ $message }}</p> @enderror
+                            <label for="images">UPLOAD ITEM PHOTOS <span>(OPTIONAL, MULTIPLE, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
+                            <input id="images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="images-help @if ($errors->has('images') || $errors->has('images.*')) images-error @endif">
+                            <p class="field-help" id="images-help">Choose as many photos as you need, or enter one image URL below. You can't use both.</p>
+                            @if ($errors->has('images') || $errors->has('images.*'))
+                                <p class="field-error" id="images-error" role="alert">{{ $errors->first('images') ?: $errors->first('images.*') }}</p>
+                            @endif
                         </div>
                         <div class="seller-item-field seller-item-field-wide">
                             <label for="image_url">IMAGE URL <span>(OPTIONAL, HTTPS ONLY)</span></label>

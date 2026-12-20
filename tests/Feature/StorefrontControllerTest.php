@@ -16,7 +16,11 @@ class StorefrontControllerTest extends TestCase
                 'name' => 'The Weekend Jacket',
                 'category' => 'jackets',
                 'description' => 'Ready for the weekend.',
-                'image_url' => null,
+                'image_url' => 'https://images.example.com/front.jpg',
+                'image_urls' => [
+                    'https://images.example.com/front.jpg',
+                    'https://images.example.com/back.jpg',
+                ],
             ],
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
@@ -28,6 +32,7 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('data-product-name="The Weekend Jacket"', false)
             ->assertSee('data-product-category="JACKETS"', false)
             ->assertSee('data-product-description="Ready for the weekend."', false)
+            ->assertSee('data-product-images="[&quot;https://images.example.com/front.jpg&quot;,&quot;https://images.example.com/back.jpg&quot;]"', false)
             ->assertSee('id="product-details-dialog"', false)
             ->assertDontSee('The Everyday Hoodie')
             ->assertSee('JACKETS');

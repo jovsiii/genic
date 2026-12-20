@@ -94,12 +94,16 @@
 
             <div class="product-grid">
                 @foreach ($products as $product)
-                    <article class="product-card" data-category="{{ $product['category'] }}">
-                        <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog"
-                            data-product-name="{{ $product['name'] }}"
-                            data-product-category="{{ $product['label'] }}"
-                            data-product-description="{{ $product['description'] }}"
-                            data-product-image="{{ $product['image_url'] ?? '' }}">
+                    @php
+                        $galleryImages = $product['image_urls'] ?? array_values(array_filter([$product['image_url'] ?? null]));
+                        $galleryJson = json_encode($galleryImages, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                    @endphp
+                    <article class="product-card" data-category="{{ $product['category'] }}"
+                        data-product-name="{{ $product['name'] }}"
+                        data-product-category="{{ $product['label'] }}"
+                        data-product-description="{{ $product['description'] }}"
+                        data-product-images="{{ $galleryJson }}">
+                        <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
                             <span class="product-image">
                                 @if ($product['image_url'])
                                     <img @if ($product['seller_item'] ?? false) class="seller-product-photo" @endif src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
@@ -112,11 +116,7 @@
                         <div class="product-details">
                             <div>
                                 <h3>
-                                    <button class="product-trigger product-title-trigger" type="button" aria-haspopup="dialog"
-                                        data-product-name="{{ $product['name'] }}"
-                                        data-product-category="{{ $product['label'] }}"
-                                        data-product-description="{{ $product['description'] }}"
-                                        data-product-image="{{ $product['image_url'] ?? '' }}">{{ $product['name'] }}</button>
+                                    <button class="product-trigger product-title-trigger" type="button" aria-haspopup="dialog">{{ $product['name'] }}</button>
                                 </h3>
                                 <p>{{ $product['description'] }}</p>
                             </div>
@@ -127,9 +127,12 @@
             </div>
             <dialog class="product-dialog" id="product-details-dialog" aria-labelledby="product-dialog-title">
                 <div class="product-dialog-layout">
-                    <div class="product-dialog-image">
-                        <img id="product-dialog-photo" alt="" hidden>
-                        <div class="product-placeholder" id="product-dialog-placeholder" hidden>IMAGE COMING SOON</div>
+                    <div class="product-dialog-gallery">
+                        <div class="product-dialog-image">
+                            <img id="product-dialog-photo" alt="" hidden>
+                            <div class="product-placeholder" id="product-dialog-placeholder" hidden>IMAGE COMING SOON</div>
+                        </div>
+                        <div class="product-dialog-thumbnails" id="product-dialog-thumbnails" role="group" aria-label="More item photos" hidden></div>
                     </div>
                     <div class="product-dialog-content">
                         <button class="product-dialog-close" type="button" aria-label="Close item details">&times;</button>

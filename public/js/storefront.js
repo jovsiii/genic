@@ -3,26 +3,62 @@ const products = document.querySelectorAll('[data-category]');
 const productDialog = document.querySelector('#product-details-dialog');
 const productDialogPhoto = document.querySelector('#product-dialog-photo');
 const productDialogPlaceholder = document.querySelector('#product-dialog-placeholder');
+const productDialogThumbnails = document.querySelector('#product-dialog-thumbnails');
 const productDialogCategory = document.querySelector('#product-dialog-category');
 const productDialogTitle = document.querySelector('#product-dialog-title');
 const productDialogDescription = document.querySelector('#product-dialog-description');
 const productDialogClose = document.querySelector('.product-dialog-close');
 
+function showProductPhoto(imageUrl, productName, position) {
+    productDialogPhoto.src = imageUrl;
+    productDialogPhoto.alt = `${productName}, photo ${position + 1}`;
+
+    productDialogThumbnails.querySelectorAll('button').forEach((button, index) => {
+        button.setAttribute('aria-pressed', String(index === position));
+    });
+}
+
 document.querySelectorAll('.product-trigger').forEach((button) => {
     button.addEventListener('click', () => {
-        const { productName, productCategory, productDescription, productImage } = button.dataset;
+        const product = button.closest('.product-card');
+        const { productName, productCategory, productDescription } = product.dataset;
+        const productImages = JSON.parse(product.dataset.productImages || '[]');
+
+        if (!Array.isArray(productImages) || !productImages.every((imageUrl) => typeof imageUrl === 'string')) {
+            throw new TypeError('Product photo data must be an array of URLs.');
+        }
 
         productDialogCategory.textContent = productCategory;
         productDialogTitle.textContent = productName;
         productDialogDescription.textContent = productDescription;
-        productDialogPhoto.alt = productName;
-        productDialogPhoto.hidden = !productImage;
-        productDialogPlaceholder.hidden = Boolean(productImage);
+        productDialogPhoto.hidden = productImages.length === 0;
+        productDialogPlaceholder.hidden = productImages.length > 0;
+        productDialogThumbnails.replaceChildren();
+        productDialogThumbnails.hidden = productImages.length < 2;
 
-        if (productImage) {
-            productDialogPhoto.src = productImage;
+        if (productImages.length > 0) {
+            showProductPhoto(productImages[0], productName, 0);
+
+            if (productImages.length > 1) {
+                productImages.forEach((imageUrl, index) => {
+                    const thumbnail = document.createElement('button');
+                    thumbnail.type = 'button';
+                    thumbnail.className = 'product-dialog-thumbnail';
+                    thumbnail.setAttribute('aria-label', `Show photo ${index + 1} of ${productImages.length}`);
+                    thumbnail.setAttribute('aria-pressed', String(index === 0));
+                    thumbnail.addEventListener('click', () => showProductPhoto(imageUrl, productName, index));
+
+                    const image = document.createElement('img');
+                    image.src = imageUrl;
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    thumbnail.append(image);
+                    productDialogThumbnails.append(thumbnail);
+                });
+            }
         } else {
             productDialogPhoto.removeAttribute('src');
+            productDialogPhoto.alt = '';
         }
 
         productDialog.showModal();
