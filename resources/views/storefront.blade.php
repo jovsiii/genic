@@ -67,7 +67,6 @@
                 $featuredProducts = [
                     ['name' => 'The Everyday Tee', 'category' => 'tshirts', 'description' => 'The one that goes with everything.', 'image_url' => 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=800&q=80', 'label' => 'T-SHIRTS'],
                     ['name' => 'The Longsleeve', 'category' => 'longsleeve', 'description' => 'An easy layer for every day.', 'image_url' => 'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?auto=format&fit=crop&w=800&q=80', 'label' => 'LONGSLEEVE'],
-                    ['name' => 'The Everyday Hoodie', 'category' => 'jackets', 'description' => 'A little extra for wherever you go.', 'image_url' => asset('images/genic-everyday-hoodie.png'), 'label' => 'JACKETS'],
                     ['name' => 'The Denim Jorts', 'category' => 'jorts', 'description' => 'Denim made for easy days.', 'image_url' => null, 'label' => 'JORTS'],
                     ['name' => 'The Everyday Shorts', 'category' => 'shorts', 'description' => 'Comfortable from morning to evening.', 'image_url' => null, 'label' => 'SHORTS'],
                     ['name' => 'The Cargo Shorts', 'category' => 'cargo-shorts', 'description' => 'A practical favorite for days out.', 'image_url' => null, 'label' => 'CARGO SHORTS'],
