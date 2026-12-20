@@ -11,7 +11,8 @@ class StorefrontController extends Controller
     {
         $categories = $catalog->categories();
         $sellerProducts = [];
-        foreach ($catalog->all() as $product) {
+        foreach ($catalog->all() as $id => $product) {
+            $product['id'] = $id;
             $product['label'] = $categories[$product['category']];
             $priceCents = $product['price_cents'] ?? null;
             $product['price_label'] = $priceCents === null

@@ -43,15 +43,23 @@ class SellerOrdersTest extends TestCase
         $database->shouldReceive('get')->twice()->with('orders')->andReturn(null, [
             'order1' => [
                 'customer_name' => '<script>alert(1)</script>',
+                'customer_email' => 'alex@example.com',
+                'customer_phone' => '09171234567',
+                'delivery_address' => '123 Example Street, Quezon City',
                 'status' => 'pending',
-                'items' => [['name' => 'Shirt', 'quantity' => 2]],
+                'items' => [['name' => 'Shirt', 'quantity' => 2, 'unit_price_cents' => 4599]],
+                'total_cents' => 9198,
+                'payment_status' => 'unpaid',
             ],
         ]);
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->get('/seller/orders')->assertOk()->assertSee('No orders yet.');
         $this->get('/seller/orders')->assertOk()->assertSee('Shirt')->assertSee('&lt;script&gt;', false)
-            ->assertDontSee('<script>alert(1)</script>', false)->assertSee('ACCEPT')->assertSee('REJECT');
+            ->assertDontSee('<script>alert(1)</script>', false)->assertSee('ACCEPT')->assertSee('REJECT')
+            ->assertSee('alex@example.com')->assertSee('09171234567')
+            ->assertSee('123 Example Street, Quezon City')
+            ->assertSee('₱45.99')->assertSee('₱91.98')->assertSee('Payment: Unpaid');
     }
 
     public function test_owner_can_accept_or_reject_pending_orders(): void

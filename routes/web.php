@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ConsumerOrderController;
 use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\SellerItemController;
 use App\Http\Controllers\SellerOrderController;
@@ -8,6 +9,15 @@ use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [StorefrontController::class, 'index'])->name('home');
+Route::get('/cart', [ConsumerOrderController::class, 'cart'])->name('cart');
+Route::post('/cart/items', [ConsumerOrderController::class, 'add'])->name('cart.items.store');
+Route::patch('/cart/items/{item}', [ConsumerOrderController::class, 'update'])
+    ->where('item', '[A-Za-z0-9_-]+')->name('cart.items.update');
+Route::delete('/cart/items/{item}', [ConsumerOrderController::class, 'remove'])
+    ->where('item', '[A-Za-z0-9_-]+')->name('cart.items.destroy');
+Route::get('/checkout', [ConsumerOrderController::class, 'checkout'])->name('checkout');
+Route::post('/checkout', [ConsumerOrderController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+Route::get('/checkout/complete', [ConsumerOrderController::class, 'complete'])->name('checkout.complete');
 Route::get('/product-images/{image}', [ProductImageController::class, 'show'])
     ->where('image', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
     ->name('product-images.show');

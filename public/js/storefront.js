@@ -8,6 +8,8 @@ const productDialogCategory = document.querySelector('#product-dialog-category')
 const productDialogTitle = document.querySelector('#product-dialog-title');
 const productDialogPrice = document.querySelector('#product-dialog-price');
 const productDialogDescription = document.querySelector('#product-dialog-description');
+const productDialogAddForm = document.querySelector('#product-dialog-add-form');
+const productDialogProductId = document.querySelector('#product-dialog-product-id');
 const productDialogClose = document.querySelector('.product-dialog-close');
 
 function showProductPhoto(imageUrl, productName, position) {
@@ -22,7 +24,7 @@ function showProductPhoto(imageUrl, productName, position) {
 document.querySelectorAll('.product-trigger').forEach((button) => {
     button.addEventListener('click', () => {
         const product = button.closest('.product-card');
-        const { productName, productCategory, productDescription, productPrice } = product.dataset;
+        const { productName, productCategory, productDescription, productPrice, productId } = product.dataset;
         const productImages = JSON.parse(product.dataset.productImages || '[]');
 
         if (!Array.isArray(productImages) || !productImages.every((imageUrl) => typeof imageUrl === 'string')) {
@@ -34,6 +36,8 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
         productDialogPrice.textContent = productPrice;
         productDialogPrice.hidden = productPrice === '';
         productDialogDescription.textContent = productDescription;
+        productDialogAddForm.hidden = productId === '' || productPrice === '';
+        productDialogProductId.value = productId;
         productDialogPhoto.hidden = productImages.length === 0;
         productDialogPlaceholder.hidden = productImages.length > 0;
         productDialogThumbnails.replaceChildren();

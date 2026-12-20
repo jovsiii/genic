@@ -22,6 +22,7 @@
             <a href="#edit">The GENIC edit</a>
         </nav>
         <div class="account-nav">
+            <a href="{{ route('cart') }}">CART ({{ collect(session('cart', []))->sum() }})</a>
             @guest
                 <a href="{{ route('login') }}">LOG IN</a>
                 <a href="{{ route('register') }}">REGISTER <span aria-hidden="true">↗</span></a>
@@ -100,6 +101,7 @@
                         data-product-category="{{ $product['label'] }}"
                         data-product-description="{{ $product['description'] }}"
                         data-product-price="{{ $product['price_label'] ?? '' }}"
+                        data-product-id="{{ $product['id'] ?? '' }}"
                         data-product-images="{{ $galleryJson }}">
                         <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
                             <span class="product-image">
@@ -118,6 +120,12 @@
                                 </h3>
                                 @if ($product['price_label'] ?? false)
                                     <p class="product-price">{{ $product['price_label'] }}</p>
+                                    <form method="POST" action="{{ route('cart.items.store') }}" class="product-add-form">
+                                        @csrf
+                                        <input type="hidden" name="product_id" value="{{ $product['id'] }}">
+                                        <input type="hidden" name="quantity" value="1">
+                                        <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
+                                    </form>
                                 @endif
                                 <p>{{ $product['description'] }}</p>
                             </div>
@@ -141,6 +149,13 @@
                         <h2 id="product-dialog-title"></h2>
                         <p class="product-dialog-price" id="product-dialog-price" hidden></p>
                         <p id="product-dialog-description"></p>
+                        <form method="POST" action="{{ route('cart.items.store') }}" class="product-dialog-add-form" id="product-dialog-add-form" hidden>
+                            @csrf
+                            <input type="hidden" name="product_id" id="product-dialog-product-id">
+                            <label for="product-dialog-quantity">QUANTITY</label>
+                            <input type="number" id="product-dialog-quantity" name="quantity" value="1" min="1" max="99">
+                            <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
+                        </form>
                         <div class="product-dialog-note"><span aria-hidden="true">✳</span> MADE FOR YOUR EVERY DAY</div>
                     </div>
                 </div>
