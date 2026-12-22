@@ -55,7 +55,7 @@ class AuthenticationTest extends TestCase
         $email = 'jovan.conde3@gmail.com';
         $user = User::factory()->create([
             'name' => $email,
-            'email' => $email,
+            'email' => 'different-address@example.com',
             'firebase_uid' => 'firebase-username',
         ]);
         $this->mockEmptyProductCatalog();

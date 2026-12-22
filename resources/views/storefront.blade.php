@@ -32,9 +32,8 @@
                 @php
                     $accountUser = auth()->user();
                     $accountName = $accountUser->name;
-                    $accountEmail = $accountUser->email ?? '';
-                    if ($accountName === $accountEmail && str_contains($accountEmail, '@')) {
-                        $accountName = strstr($accountEmail, '@', true);
+                    if (filter_var($accountName, FILTER_VALIDATE_EMAIL)) {
+                        $accountName = strstr($accountName, '@', true);
                     }
                 @endphp
                 <span class="account-greeting">HI, {{ $accountName }}</span>
