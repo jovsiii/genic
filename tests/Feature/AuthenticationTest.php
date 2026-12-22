@@ -50,6 +50,22 @@ class AuthenticationTest extends TestCase
         Http::assertSent(fn ($request) => $request['email'] === 'alex@example.com' && $request['password'] === 'password123');
     }
 
+    public function test_storefront_greeting_uses_username_when_profile_name_is_email(): void
+    {
+        $email = 'jovan.conde3@gmail.com';
+        $user = User::factory()->create([
+            'name' => $email,
+            'email' => $email,
+            'firebase_uid' => 'firebase-username',
+        ]);
+        $this->mockEmptyProductCatalog();
+
+        $this->actingAs($user)->get('/')
+            ->assertOk()
+            ->assertSee('HI, jovan.conde3')
+            ->assertDontSee('HI, '.$email);
+    }
+
     public function test_registration_rejects_duplicate_email_and_invalid_password(): void
     {
         config(['services.firebase.api_key' => 'test-key']);

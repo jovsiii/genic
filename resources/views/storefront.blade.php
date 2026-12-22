@@ -29,7 +29,15 @@
                 <a href="{{ route('login') }}">LOG IN</a>
                 <a href="{{ route('register') }}">REGISTER <span aria-hidden="true">↗</span></a>
             @else
-                <span class="account-greeting">HI, {{ auth()->user()->name }}</span>
+                @php
+                    $accountUser = auth()->user();
+                    $accountName = $accountUser->name;
+                    $accountEmail = $accountUser->email ?? '';
+                    if ($accountName === $accountEmail && str_contains($accountEmail, '@')) {
+                        $accountName = strstr($accountEmail, '@', true);
+                    }
+                @endphp
+                <span class="account-greeting">HI, {{ $accountName }}</span>
                 @can('manage-seller-orders')
                     <a href="{{ route('seller.orders.index') }}">SELLER SPACE</a>
                 @endcan
