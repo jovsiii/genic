@@ -17,9 +17,28 @@
     </header>
 
     <main class="payment-page">
-        <div class="eyebrow"><span class="dot"></span> ORDER {{ $orderId }}</div>
-        <h1>Complete your <em>payment.</em></h1>
-        <p class="payment-intro">Your order is reserved. Pay the exact amount with GCash, then submit your reference number and screenshot below.</p>
+        <div class="payment-page-header">
+            <div class="eyebrow"><span class="dot"></span> GCASH PAYMENT</div>
+            <div class="payment-page-meta">
+                <span class="payment-order-state payment-order-state-{{ $order['payment_status'] ?? 'pending' }}">
+                    {{ ($order['payment_status'] ?? null) === 'submitted' ? 'PROOF SUBMITTED' : (($order['payment_status'] ?? null) === 'paid' ? 'PAID' : ((($order['payment_status'] ?? null) === 'rejected' || ($order['status'] ?? null) === 'rejected') ? 'ORDER REJECTED' : 'PAYMENT DUE')) }}
+                </span>
+                <div class="payment-order-chip"><span class="seller-field-label">ORDER</span><strong>{{ $orderId }}</strong></div>
+            </div>
+        </div>
+        @if (($order['payment_status'] ?? null) === 'submitted')
+            <h1>Proof <em>received.</em></h1>
+            <p class="payment-intro">Thanks for sending your GCash receipt. We’ll review it and update your order status here.</p>
+        @elseif (($order['payment_status'] ?? null) === 'paid')
+            <h1>Payment <em>confirmed.</em></h1>
+            <p class="payment-intro">Your payment has been verified. The seller will arrange delivery with you.</p>
+        @elseif (($order['payment_status'] ?? null) === 'rejected' || ($order['status'] ?? null) === 'rejected')
+            <h1>Order <em>update.</em></h1>
+            <p class="payment-intro">This order was not accepted. Please contact the seller about this order and any payment already sent.</p>
+        @else
+            <h1>Complete your <em>payment.</em></h1>
+            <p class="payment-intro">Your items are reserved. Pay the exact total with GCash, then share your receipt so we can verify your order.</p>
+        @endif
 
         @if (session('success'))
             <p class="seller-notice seller-notice-success" role="status">{{ session('success') }}</p>
@@ -33,11 +52,14 @@
 
         <section class="payment-summary" aria-label="Order total">
             <div>
-                <span class="seller-field-label">AMOUNT TO PAY (PHP)</span>
+                <span class="seller-field-label">{{ ($order['payment_status'] ?? null) === 'paid' ? 'PAYMENT CONFIRMED' : (($order['payment_status'] ?? null) === 'submitted' ? 'AMOUNT SUBMITTED' : ((($order['payment_status'] ?? null) === 'rejected' || ($order['status'] ?? null) === 'rejected') ? 'ORDER TOTAL' : 'AMOUNT TO PAY (PHP)')) }}</span>
                 <strong>₱{{ number_format($order['total_cents'] / 100, 2) }}</strong>
+                <small class="payment-summary-hint">Includes ₱{{ number_format(($order['shipping_fee_cents'] ?? 0) / 100, 2) }} flat shipping</small>
             </div>
-            <button type="button" class="payment-copy-button" data-copy-payment-amount="{{ number_format($order['total_cents'] / 100, 2, '.', '') }}">COPY AMOUNT</button>
-            <span class="payment-copy-status" id="payment-copy-status" role="status" aria-live="polite"></span>
+            @if (($order['payment_status'] ?? null) === 'pending')
+                <button type="button" class="payment-copy-button" data-copy-payment-amount="{{ number_format($order['total_cents'] / 100, 2, '.', '') }}">COPY AMOUNT</button>
+                <span class="payment-copy-status" id="payment-copy-status" role="status" aria-live="polite"></span>
+            @endif
         </section>
 
         @if (($order['payment_status'] ?? null) === 'submitted')
@@ -56,16 +78,40 @@
                 <p>Please contact the seller about this order and any payment already sent.</p>
             </section>
         @else
+            <ol class="payment-stepper" aria-label="Payment steps">
+                <li class="payment-step-active">
+                    <span class="payment-step-number">01</span>
+                    <span><strong>Pay with GCash</strong><small>Send the exact total</small></span>
+                </li>
+                <li>
+                    <span class="payment-step-number">02</span>
+                    <span><strong>Submit your proof</strong><small>Reference number + screenshot</small></span>
+                </li>
+                <li>
+                    <span class="payment-step-number">03</span>
+                    <span><strong>Get verified</strong><small>We’ll review your payment</small></span>
+                </li>
+            </ol>
+
             <section class="payment-instructions" aria-labelledby="payment-instructions-heading">
                 <div class="payment-qr-panel">
-                    <h2 id="payment-instructions-heading">Scan or upload this QR.</h2>
-                    <img src="{{ asset('images/gcash-qr.jpg') }}" alt="GCash payment QR code" class="payment-qr-image">
+                    <div class="payment-section-heading">
+                        <span class="payment-section-number">01</span>
+                        <h2 id="payment-instructions-heading">Pay with GCash</h2>
+                    </div>
+                    <p class="payment-section-intro">Scan on desktop, or save the QR and upload it in the GCash app.</p>
+                    <div class="payment-qr-frame">
+                        <img src="{{ asset('images/gcash-qr.jpg') }}" alt="GCash payment QR code" class="payment-qr-image">
+                    </div>
                     <a class="button button-dark payment-download-button" href="{{ asset('images/gcash-qr.jpg') }}" download="genic-gcash-qr.jpg">DOWNLOAD QR <span aria-hidden="true">↓</span></a>
                     <p class="payment-mobile-help">On mobile, download the QR, then in GCash choose QR → Upload QR and select it from your gallery.</p>
                 </div>
 
                 <div class="payment-account-details">
-                    <div class="eyebrow"><span class="dot"></span> GCASH TRANSFER</div>
+                    <div class="payment-section-heading">
+                        <span class="payment-section-number">DETAILS</span>
+                        <h2>Transfer details</h2>
+                    </div>
                     <div class="payment-account-line"><span class="seller-field-label">GCASH NUMBER</span><strong>{{ $gcashNumber }}</strong></div>
                     <div class="payment-account-line"><span class="seller-field-label">ACCOUNT NAME</span><strong>{{ $gcashAccountName }}</strong></div>
                     <div class="payment-order-message">
@@ -81,7 +127,8 @@
 
             <section class="payment-proof-section" aria-labelledby="payment-proof-heading">
                 <div class="eyebrow"><span class="dot"></span> AFTER YOU PAY</div>
-                <h2 id="payment-proof-heading">Submit payment proof<span>.</span></h2>
+                <h2 id="payment-proof-heading"><span class="payment-section-number">02</span> Confirm your transfer<span>.</span></h2>
+                <p class="payment-proof-intro">Add the reference number from GCash and upload a screenshot of the successful transfer.</p>
                 <form method="POST" action="{{ route('checkout.payment-proof.store') }}" class="payment-proof-form" enctype="multipart/form-data">
                     @csrf
                     <div class="seller-item-field">
@@ -110,16 +157,27 @@
             </section>
         @endif
 
-        <div class="order-complete-summary">
-            <div><span class="seller-field-label">ORDER STATUS</span><strong>{{ ($order['payment_status'] ?? null) === 'pending' ? 'Pending Payment' : (($order['payment_status'] ?? null) === 'submitted' ? 'Payment proof submitted' : ucfirst($order['status'] ?? 'pending')) }}</strong></div>
-            <div><span class="seller-field-label">ITEMS</span>
+        <section class="order-complete-summary payment-order-details" aria-label="Order details">
+            <div class="payment-order-status">
+                <span class="seller-field-label">ORDER STATUS</span>
+                <strong>{{ ($order['payment_status'] ?? null) === 'pending' ? 'Pending Payment' : (($order['payment_status'] ?? null) === 'submitted' ? 'Payment proof submitted' : ucfirst($order['status'] ?? 'pending')) }}</strong>
+                <span class="seller-field-label">ORDER NUMBER</span>
+                <strong>{{ $orderId }}</strong>
+            </div>
+            <div class="payment-order-items">
+                <span class="seller-field-label">IN THIS ORDER</span>
                 <ul>
                     @foreach ($order['items'] as $item)
-                        <li>{{ $item['name'] }}@if (is_string($item['size'] ?? null)) — {{ $item['size'] }}@endif × {{ $item['quantity'] }}</li>
+                        <li>
+                            <span>{{ $item['name'] }}@if (is_string($item['size'] ?? null)) — {{ $item['size'] }}@endif × {{ $item['quantity'] }}</span>
+                            @if (is_int($item['line_total_cents'] ?? null))
+                                <strong>₱{{ number_format($item['line_total_cents'] / 100, 2) }}</strong>
+                            @endif
+                        </li>
                     @endforeach
                 </ul>
             </div>
-        </div>
+        </section>
         <a class="button button-dark" href="{{ route('home') }}#collection">BACK TO THE COLLECTION <span aria-hidden="true">↗</span></a>
     </main>
 </body>
