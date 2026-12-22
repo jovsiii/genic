@@ -76,10 +76,10 @@
                 <section class="seller-orders" aria-labelledby="seller-orders-heading">
                     <div class="seller-section-heading">
                         <div><div class="eyebrow"><span class="dot"></span> THE ORDER DESK</div><h2 id="seller-orders-heading">Your orders<span>.</span></h2></div>
-                        <span class="seller-order-count">{{ count($orders) }} {{ count($orders) === 1 ? 'ORDER' : 'ORDERS' }}</span>
+                        <span class="seller-order-count">{{ count($pendingOrders) }} {{ count($pendingOrders) === 1 ? 'ORDER' : 'ORDERS' }}</span>
                     </div>
 
-                    @forelse ($orders as $id => $order)
+                    @forelse ($pendingOrders as $id => $order)
                         <article class="seller-order">
                             <div class="seller-order-heading">
                                 <div><span class="seller-field-label">ORDER</span><h3>{{ $id }}</h3></div>
@@ -129,8 +129,13 @@
                     @empty
                         <div class="seller-empty">
                             <div class="seller-empty-icon" aria-hidden="true">✳</div>
-                            <h3>No orders yet.</h3>
-                            <p>Customer ordering is not available yet. Orders will appear here once it is added.</p>
+                            @if ($orders === [])
+                                <h3>No orders yet.</h3>
+                                <p>Orders will appear here when customers place them.</p>
+                            @else
+                                <h3>No pending orders.</h3>
+                                <p>All current requests have been processed. New orders will appear here when customers place them.</p>
+                            @endif
                         </div>
                     @endforelse
                 </section>

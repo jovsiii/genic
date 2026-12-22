@@ -53,11 +53,11 @@ class SellerItemController extends Controller
             'new_category' => ['exclude_unless:category,'.ProductCatalog::NEW_CATEGORY_OPTION, 'required', 'string', 'max:50'],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
-            'stock_quantity' => ['sometimes', 'integer', 'min:0', 'max:999999'],
             'image_url' => ['prohibited'],
             'images' => ['nullable', 'array'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             ...$this->sizeValidationRules(),
+            ...$this->stockValidationRules($request),
         ]);
 
         if ($product['category'] === ProductCatalog::NEW_CATEGORY_OPTION) {
@@ -70,7 +70,7 @@ class SellerItemController extends Controller
 
         unset($product['new_category']);
         $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
-        $product['stock_quantity'] = (int) ($product['stock_quantity'] ?? 0);
+        $product = $this->normalizeStockData($product);
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
         unset($product['price']);
         $images = $product['images'] ?? [];
@@ -107,17 +107,15 @@ class SellerItemController extends Controller
             'category' => ['required', 'string', Rule::in(array_keys($categories))],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
-            'stock_quantity' => ['sometimes', 'integer', 'min:0', 'max:999999'],
             'image_url' => ['prohibited'],
             'image_urls' => ['prohibited'],
             'images' => ['prohibited'],
             ...$this->sizeValidationRules(),
+            ...$this->stockValidationRules($request),
         ]);
 
         $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
-        if (array_key_exists('stock_quantity', $product)) {
-            $product['stock_quantity'] = (int) $product['stock_quantity'];
-        }
+        $product = $this->normalizeStockData($product);
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
         unset($product['price']);
 
@@ -142,5 +140,65 @@ class SellerItemController extends Controller
             'sizes' => ['nullable', 'array', 'max:'.count(ProductCatalog::SIZES)],
             'sizes.*' => ['required', 'string', 'distinct', Rule::in(ProductCatalog::SIZES)],
         ];
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    private function stockValidationRules(Request $request): array
+    {
+        $hasSizes = is_array($request->input('sizes')) && $request->input('sizes') !== [];
+
+        if ($hasSizes) {
+            return [
+                'stock_quantity' => ['prohibited'],
+                'stock_by_size' => ['required', 'array'],
+                'stock_by_size.*' => ['required', 'integer', 'min:0', 'max:999999'],
+            ];
+        }
+
+        return [
+            'stock_quantity' => ['sometimes', 'integer', 'min:0', 'max:999999'],
+            'stock_by_size' => ['prohibited'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $product
+     * @return array<string, mixed>
+     */
+    private function normalizeStockData(array $product): array
+    {
+        if ($product['sizes'] === []) {
+            $product['stock_quantity'] = (int) ($product['stock_quantity'] ?? 0);
+            $product['stock_by_size'] = [];
+
+            return $product;
+        }
+
+        $submittedStock = $product['stock_by_size'];
+        $stockBySize = [];
+        foreach ($product['sizes'] as $size) {
+            if (! array_key_exists($size, $submittedStock)) {
+                throw ValidationException::withMessages([
+                    'stock_by_size.'.$size => 'Enter the available stock for size '.$size.'.',
+                ]);
+            }
+
+            $stockBySize[$size] = (int) $submittedStock[$size];
+        }
+
+        foreach ($submittedStock as $size => $quantity) {
+            if (! in_array((string) $size, $product['sizes'], true)) {
+                throw ValidationException::withMessages([
+                    'stock_by_size' => 'Enter stock only for the sizes selected for this item.',
+                ]);
+            }
+        }
+
+        $product['stock_by_size'] = $stockBySize;
+        $product['stock_quantity'] = array_sum($stockBySize);
+
+        return $product;
     }
 }

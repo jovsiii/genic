@@ -36,7 +36,15 @@ class SellerOrderController extends Controller
             }
         }
 
-        return view('seller.orders', ['orders' => $orders]);
+        $pendingOrders = array_filter(
+            $orders,
+            static fn (array $order): bool => $order['status'] === 'pending',
+        );
+
+        return view('seller.orders', [
+            'orders' => $orders,
+            'pendingOrders' => $pendingOrders,
+        ]);
     }
 
     public function update(Request $request, string $order, ProductCatalog $catalog): RedirectResponse

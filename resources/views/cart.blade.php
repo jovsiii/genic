@@ -50,7 +50,7 @@
                                 @endif
                                 <p class="cart-item-unit">₱{{ number_format($item['unit_price_cents'] / 100, 2) }} each</p>
                                 @if ($item['stock_issue'])
-                                    <p class="cart-stock-warning" role="alert">Only {{ $item['stock_quantity'] }} in stock. Reduce the quantity or remove this item.</p>
+                                    <p class="cart-stock-warning" role="alert">Only {{ $item['stock_quantity'] }} available for this size. Reduce the quantity or remove this item.</p>
                                 @endif
                                 <div class="cart-item-actions">
                                     <form method="POST" action="{{ route('cart.items.update', $item['cart_key']) }}" class="cart-quantity-form">

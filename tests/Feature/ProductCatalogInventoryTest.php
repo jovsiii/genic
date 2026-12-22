@@ -27,19 +27,52 @@ class ProductCatalogInventoryTest extends TestCase
         $this->assertSame(0, $catalog->all()['item1']['stock_quantity']);
     }
 
-    public function test_order_quantities_for_multiple_sizes_are_aggregated_before_deduction(): void
+    public function test_legacy_sized_products_start_with_zero_stock_for_each_size(): void
+    {
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn([
+            'item1' => [
+                'name' => 'Legacy Jacket',
+                'category' => 'jackets',
+                'description' => 'An older catalog item.',
+                'price_cents' => 4599,
+                'image_url' => null,
+                'sizes' => ['S', 'M'],
+            ],
+        ]);
+        $catalog = new ProductCatalog($database);
+
+        $product = $catalog->all()['item1'];
+        $this->assertSame(['S' => 0, 'M' => 0], $product['stock_by_size']);
+        $this->assertSame(0, $product['stock_quantity']);
+    }
+
+    public function test_order_quantities_are_deducted_from_the_matching_sizes(): void
     {
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldNotReceive('getWithEtag');
         $database->shouldNotReceive('put');
         $catalog = new ProductCatalog($database);
 
-        $result = $catalog->deductStockForOrder(['item1' => ['name' => 'Jacket', 'stock_quantity' => 6]], [
+        $result = $catalog->deductStockForOrder(['item1' => [
+            'name' => 'Jacket',
+            'sizes' => ['S', 'M'],
+            'stock_quantity' => 7,
+            'stock_by_size' => ['S' => 3, 'M' => 4],
+        ]], [
             ['id' => 'item1', 'name' => 'Jacket', 'size' => 'S', 'quantity' => 2],
-            ['id' => 'item1', 'name' => 'Jacket', 'size' => 'M', 'quantity' => 2],
+            ['id' => 'item1', 'name' => 'Jacket', 'size' => 'M', 'quantity' => 1],
         ]);
 
-        $this->assertSame(['item1' => ['name' => 'Jacket', 'stock_quantity' => 2]], $result);
+        $this->assertSame([
+            'item1' => [
+                'name' => 'Jacket',
+                'sizes' => ['S', 'M'],
+                'stock_quantity' => 4,
+                'stock_by_size' => ['S' => 1, 'M' => 3],
+            ],
+        ], $result);
     }
 
     public function test_insufficient_stock_does_not_modify_products(): void

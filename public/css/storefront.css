@@ -130,6 +130,12 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-size-options legend{padding:0;font-size:10px;font-weight:700;letter-spacing:.1em;color:#d0d6ca}
 .seller-size-options legend span{color:#aab3a4;font-size:9px}
 .seller-size-checkboxes{display:flex;flex-wrap:wrap;gap:8px}
+.seller-size-stock-fields[hidden],.seller-size-stock-field[hidden]{display:none}
+.seller-size-stock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;width:100%}
+.seller-size-stock-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.seller-size-stock-field label{font-size:10px;font-weight:700;letter-spacing:.1em;color:#d0d6ca}
+.seller-size-stock-field input{width:100%;min-height:44px;padding:10px 12px;border:1px solid #596052;border-radius:0;background:#101310;color:var(--ink);font:inherit}
+.seller-size-stock-field input:focus{outline:2px solid var(--lime);outline-offset:2px}
 .seller-size-option{display:inline-flex!important;align-items:center;gap:7px;min-height:38px;padding:8px 10px;border:1px solid #596052;background:#101310;cursor:pointer}
 .seller-item-field .seller-size-option input{width:auto;min-height:0;margin:0;padding:0;accent-color:var(--lime)}
 .seller-size-options[aria-invalid=true] .seller-size-checkboxes{outline:1px solid #f1a4a4;outline-offset:4px}
@@ -332,6 +338,8 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .product-dialog-size-field[hidden]{display:none}
 .product-dialog-size-field label{margin:0}
 .product-dialog-size-field select{width:100%;min-height:48px;padding:0 14px;border:1px solid #485144;border-radius:3px;background:#171c16;color:var(--ink);font:inherit}
+.product-dialog-size-stock{margin:0;color:#aab3a4;font-size:12px}
+.product-dialog-size-stock[hidden]{display:none}
 .product-dialog-quantity-field{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:16px;min-height:50px;padding:6px 12px;border:1px solid #343b32;border-radius:3px;background:#171c16}
 .product-dialog-quantity-field label{margin:0;color:#c3cabc}
 .product-dialog-add-form .product-dialog-quantity-field input{width:76px;min-height:38px;text-align:center;border-color:#485144;border-radius:2px;background:#101310}

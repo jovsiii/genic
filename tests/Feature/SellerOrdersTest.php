@@ -129,12 +129,18 @@ class SellerOrdersTest extends TestCase
             'one' => ['customer_name' => 'Alex', 'status' => 'pending', 'items' => [['name' => 'Tee', 'quantity' => 1]]],
             'two' => ['customer_name' => 'Sam', 'status' => 'pending', 'items' => [['name' => 'Jacket', 'quantity' => 1]]],
             'three' => ['customer_name' => 'Lee', 'status' => 'accepted', 'items' => [['name' => 'Shorts', 'quantity' => 1]]],
+            'four' => ['customer_name' => 'Mo', 'status' => 'rejected', 'items' => [['name' => 'Cap', 'quantity' => 1]]],
         ]);
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->get('/seller/orders')->assertOk()->assertSeeTextInOrder([
-            'Total orders', '3', 'Pending', '2', 'Accepted', '1', 'Rejected', '0',
-        ])->assertSee('/seller/orders/one', false)->assertDontSee('/seller/orders/three', false);
+            'Total orders', '4', 'Pending', '2', 'Accepted', '1', 'Rejected', '1',
+        ])->assertSee('/seller/orders/one', false)
+            ->assertSee('Tee')->assertSee('Jacket')
+            ->assertDontSee('Shorts')->assertDontSee('Cap')
+            ->assertDontSee('/seller/orders/three', false)
+            ->assertDontSee('/seller/orders/four', false)
+            ->assertSee('2 ORDERS');
     }
 
     public function test_conflicting_order_decisions_do_not_overwrite_the_first_decision(): void

@@ -31,6 +31,7 @@ class StorefrontControllerTest extends TestCase
                 'image_urls' => [],
                 'sizes' => ['M'],
                 'stock_quantity' => 1,
+                'stock_by_size' => ['M' => 1],
             ],
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
@@ -81,6 +82,7 @@ class StorefrontControllerTest extends TestCase
                 ],
                 'sizes' => ['S', 'M'],
                 'stock_quantity' => 6,
+                'stock_by_size' => ['S' => 2, 'M' => 4],
             ],
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
@@ -95,6 +97,7 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('data-product-price="₱45.99"', false)
             ->assertSee('data-product-id="item1"', false)
             ->assertSee('data-product-stock="6"', false)
+            ->assertSee('data-product-stock-by-size="{&quot;S&quot;:2,&quot;M&quot;:4}"', false)
             ->assertSee('data-product-sizes="[&quot;S&quot;,&quot;M&quot;]"', false)
             ->assertSee('ADD TO CART')
             ->assertSee('name="size"', false)

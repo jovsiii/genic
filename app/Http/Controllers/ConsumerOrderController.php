@@ -40,19 +40,21 @@ class ConsumerOrderController extends Controller
                 'product_id' => 'This item is not available to order.',
             ]);
         }
-        $stockQuantity = $product['stock_quantity'] ?? 0;
-        if ($stockQuantity < 1) {
-            throw ValidationException::withMessages([
-                'product_id' => 'This item is sold out.',
-            ]);
-        }
-
         $size = $data['size'] ?? null;
         $availableSizes = $product['sizes'] ?? [];
         if (($availableSizes === [] && $size !== null)
             || ($availableSizes !== [] && (! is_string($size) || ! in_array($size, $availableSizes, true)))) {
             throw ValidationException::withMessages([
                 'size' => 'Choose an available size for this item.',
+            ]);
+        }
+
+        $stockQuantity = $this->stockForSize($product, $size);
+        if ($stockQuantity < 1) {
+            throw ValidationException::withMessages([
+                ($size === null ? 'product_id' : 'quantity') => $size === null
+                    ? 'This item is sold out.'
+                    : 'This item is sold out in size '.$size.'.',
             ]);
         }
 
@@ -64,15 +66,9 @@ class ConsumerOrderController extends Controller
                 'quantity' => 'You can order up to 99 of each item.',
             ]);
         }
-        $productQuantityInCart = 0;
-        foreach ($cart as $cartKey => $cartQuantity) {
-            if ($cartKey === $data['product_id'] || str_starts_with($cartKey, $data['product_id'].'--')) {
-                $productQuantityInCart += $cartQuantity;
-            }
-        }
-        if ($productQuantityInCart + (int) $data['quantity'] > $stockQuantity) {
+        if ($quantity > $stockQuantity) {
             throw ValidationException::withMessages([
-                'quantity' => 'The requested quantity exceeds the available stock.',
+                'quantity' => 'The requested quantity exceeds the available stock for size '.($size ?? 'one size').'.',
             ]);
         }
 
@@ -92,16 +88,10 @@ class ConsumerOrderController extends Controller
         $cartLine = $this->resolveCartLine($item, $this->catalog->all());
         abort_unless($cartLine !== null, 404);
 
-        $productQuantityInCart = 0;
-        foreach ($cart as $cartKey => $cartQuantity) {
-            if (($cartKey === $cartLine['product_id'] || str_starts_with($cartKey, $cartLine['product_id'].'--'))
-                && $cartKey !== $item) {
-                $productQuantityInCart += $cartQuantity;
-            }
-        }
-        if ($productQuantityInCart + (int) $data['quantity'] > ($cartLine['product']['stock_quantity'] ?? 0)) {
+        $stockQuantity = $this->stockForSize($cartLine['product'], $cartLine['size']);
+        if ((int) $data['quantity'] > $stockQuantity) {
             throw ValidationException::withMessages([
-                'quantity' => 'The requested quantity exceeds the available stock.',
+                'quantity' => 'The requested quantity exceeds the available stock for size '.($cartLine['size'] ?? 'one size').'.',
             ]);
         }
 
@@ -219,17 +209,13 @@ class ConsumerOrderController extends Controller
                 'quantity' => $quantity,
                 'unit_price_cents' => $product['price_cents'],
                 'line_total_cents' => $lineTotal,
-                'stock_quantity' => $product['stock_quantity'] ?? 0,
+                'stock_quantity' => $this->stockForSize($product, $cartLine['size']),
             ];
             $totalCents += $lineTotal;
         }
 
-        $productQuantities = [];
-        foreach ($items as $item) {
-            $productQuantities[$item['id']] = ($productQuantities[$item['id']] ?? 0) + $item['quantity'];
-        }
         foreach ($items as $index => $item) {
-            $items[$index]['stock_issue'] = $productQuantities[$item['id']] > $item['stock_quantity'];
+            $items[$index]['stock_issue'] = $item['quantity'] > $item['stock_quantity'];
         }
 
         return ['items' => $items, 'total_cents' => $totalCents];
@@ -250,8 +236,8 @@ class ConsumerOrderController extends Controller
     }
 
     /**
-     * @param  array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity?: int}>  $products
-     * @return array{product_id: string, product: array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity?: int}, size: ?string}|null
+     * @param  array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int, stock_by_size: array<string, int>}>  $products
+     * @return array{product_id: string, product: array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int, stock_by_size: array<string, int>}, size: ?string}|null
      */
     private function resolveCartLine(string $lineId, array $products): ?array
     {
@@ -288,6 +274,18 @@ class ConsumerOrderController extends Controller
             'product' => $product,
             'size' => $size,
         ];
+    }
+
+    /**
+     * @param  array{sizes: list<string>, stock_quantity: int, stock_by_size: array<string, int>}  $product
+     */
+    private function stockForSize(array $product, ?string $size): int
+    {
+        if ($size === null) {
+            return $product['stock_quantity'];
+        }
+
+        return $product['stock_by_size'][$size] ?? 0;
     }
 
     /**

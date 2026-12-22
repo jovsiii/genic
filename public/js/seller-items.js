@@ -17,6 +17,40 @@ if (categorySelect && newCategoryField && newCategoryInput) {
     updateNewCategoryField();
 }
 
+document.querySelectorAll('form.seller-item-form').forEach((form) => {
+    const sizeOptions = form.querySelectorAll('input[name="sizes[]"]');
+    const singleStockField = form.querySelector('[data-single-stock-field]');
+    const singleStockInput = singleStockField?.querySelector('input[name="stock_quantity"]');
+    const sizeStockFields = form.querySelector('[data-size-stock-fields]');
+
+    if (sizeOptions.length === 0 || !singleStockField || !singleStockInput || !sizeStockFields) {
+        return;
+    }
+
+    const updateStockFields = () => {
+        const hasSizes = Array.from(sizeOptions).some((option) => option.checked);
+        singleStockField.hidden = hasSizes;
+        singleStockInput.disabled = hasSizes;
+        singleStockInput.required = !hasSizes;
+        sizeStockFields.hidden = !hasSizes;
+
+        sizeStockFields.querySelectorAll('[data-size-stock-field]').forEach((field) => {
+            const option = Array.from(sizeOptions).find((sizeOption) => (
+                sizeOption.value === field.dataset.stockSize
+            ));
+            const input = field.querySelector('input');
+            const isSelected = Boolean(option?.checked);
+
+            field.hidden = !isSelected;
+            input.disabled = !isSelected;
+            input.required = isSelected;
+        });
+    };
+
+    sizeOptions.forEach((option) => option.addEventListener('change', updateStockFields));
+    updateStockFields();
+});
+
 if (imageInput && imagePreviews && imageSelectionStatus) {
     const selectedImages = [];
     const previewUrls = new Map();

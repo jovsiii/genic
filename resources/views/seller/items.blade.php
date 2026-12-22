@@ -59,6 +59,7 @@
                 @if ($editProduct)
                     @php
                         $editPrice = $editProduct['price_cents'] === null ? '' : number_format($editProduct['price_cents'] / 100, 2, '.', '');
+                        $editSizes = (array) old('sizes', $editProduct['sizes'] ?? []);
                     @endphp
                     <section class="seller-items-section" aria-labelledby="seller-edit-item-heading">
                         <div class="seller-section-heading">
@@ -87,11 +88,11 @@
                                 <input id="edit-item-price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="{{ old('price', $editPrice) }}" required aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="edit-item-price-error" @enderror>
                                 @error('price') <p class="field-error" id="edit-item-price-error" role="alert">{{ $message }}</p> @enderror
                             </div>
-                            <div class="seller-item-field">
+                            <div class="seller-item-field" data-single-stock-field @if ($editSizes !== []) hidden @endif>
                                 <label for="edit-item-stock">QUANTITY IN STOCK</label>
-                                <input id="edit-item-stock" name="stock_quantity" type="number" min="0" max="999999" step="1" value="{{ old('stock_quantity', $editProduct['stock_quantity']) }}" required aria-invalid="{{ $errors->has('stock_quantity') ? 'true' : 'false' }}" @error('stock_quantity') aria-describedby="edit-item-stock-error" @enderror>
+                                <input id="edit-item-stock" name="stock_quantity" type="number" min="0" max="999999" step="1" value="{{ old('stock_quantity', $editProduct['stock_quantity']) }}" @required($editSizes === []) @disabled($editSizes !== []) aria-invalid="{{ $errors->has('stock_quantity') ? 'true' : 'false' }}" @error('stock_quantity') aria-describedby="edit-item-stock-error" @enderror>
                                 @error('stock_quantity') <p class="field-error" id="edit-item-stock-error" role="alert">{{ $message }}</p> @enderror
-                                <p class="field-help">Stock applies across all sizes and is deducted when you accept an order. Pending orders do not reserve stock.</p>
+                                <p class="field-help">Used for items without sizes. Stock is deducted when you accept an order.</p>
                             </div>
                             <fieldset class="seller-item-field seller-item-field-wide seller-size-options" aria-invalid="{{ ($errors->has('sizes') || $errors->has('sizes.*')) ? 'true' : 'false' }}" aria-describedby="edit-sizes-help @if ($errors->has('sizes') || $errors->has('sizes.*')) edit-sizes-error @endif">
                                 <legend>AVAILABLE SIZES <span>(OPTIONAL)</span></legend>
@@ -99,7 +100,7 @@
                                 <div class="seller-size-checkboxes">
                                     @foreach ($sizes as $size)
                                         <label class="seller-size-option">
-                                            <input type="checkbox" name="sizes[]" value="{{ $size }}" @checked(in_array($size, (array) old('sizes', $editProduct['sizes'] ?? []), true))>
+                                            <input type="checkbox" name="sizes[]" value="{{ $size }}" @checked(in_array($size, $editSizes, true))>
                                             <span>{{ $size }}</span>
                                         </label>
                                     @endforeach
@@ -108,6 +109,24 @@
                                     <p class="field-error" id="edit-sizes-error" role="alert">{{ $errors->first('sizes') ?: $errors->first('sizes.*') }}</p>
                                 @endif
                             </fieldset>
+                            <div class="seller-item-field seller-item-field-wide seller-size-stock-fields" data-size-stock-fields @if ($editSizes === []) hidden @endif>
+                                <p class="field-help">Set stock separately for each size. Pending orders do not reserve stock; inventory is deducted when you accept an order.</p>
+                                @error('stock_by_size') <p class="field-error" role="alert">{{ $message }}</p> @enderror
+                                <div class="seller-size-stock-grid">
+                                    @foreach ($sizes as $size)
+                                        @php
+                                            $sizeSelected = in_array($size, $editSizes, true);
+                                        @endphp
+                                        <div class="seller-size-stock-field" data-size-stock-field data-stock-size="{{ $size }}" @if (! $sizeSelected) hidden @endif>
+                                            <label for="edit-stock-size-{{ $loop->index }}">SIZE {{ $size }} STOCK</label>
+                                            <input id="edit-stock-size-{{ $loop->index }}" name="stock_by_size[{{ $size }}]" type="number" min="0" max="999999" step="1" value="{{ old('stock_by_size.'.$size, $editProduct['stock_by_size'][$size] ?? 0) }}" @required($sizeSelected) @disabled(! $sizeSelected) aria-invalid="{{ $errors->has('stock_by_size.'.$size) ? 'true' : 'false' }}" @if ($errors->has('stock_by_size.'.$size)) aria-describedby="edit-stock-size-error-{{ $loop->index }}" @endif>
+                                            @if ($errors->has('stock_by_size.'.$size))
+                                                <p class="field-error" id="edit-stock-size-error-{{ $loop->index }}" role="alert">{{ $errors->first('stock_by_size.'.$size) }}</p>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                             <div class="seller-item-field seller-item-field-wide">
                                 <label for="edit-item-description">DESCRIPTION</label>
                                 <textarea id="edit-item-description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="edit-item-description-error" @enderror>{{ old('description', $editProduct['description']) }}</textarea>
@@ -146,11 +165,11 @@
                                 <input id="price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="{{ old('price') }}" required aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}" @error('price') aria-describedby="price-error" @enderror>
                                 @error('price') <p class="field-error" id="price-error" role="alert">{{ $message }}</p> @enderror
                             </div>
-                            <div class="seller-item-field">
+                            <div class="seller-item-field" data-single-stock-field>
                                 <label for="stock-quantity">QUANTITY IN STOCK</label>
                                 <input id="stock-quantity" name="stock_quantity" type="number" min="0" max="999999" step="1" value="{{ old('stock_quantity', 0) }}" required aria-invalid="{{ $errors->has('stock_quantity') ? 'true' : 'false' }}" @error('stock_quantity') aria-describedby="stock-quantity-error" @enderror>
                                 @error('stock_quantity') <p class="field-error" id="stock-quantity-error" role="alert">{{ $message }}</p> @enderror
-                                <p class="field-help">Stock applies across all sizes and is deducted when you accept an order. Pending orders do not reserve stock.</p>
+                                <p class="field-help">Used for items without sizes. Stock is deducted when you accept an order.</p>
                             </div>
                             <fieldset class="seller-item-field seller-item-field-wide seller-size-options" aria-invalid="{{ ($errors->has('sizes') || $errors->has('sizes.*')) ? 'true' : 'false' }}" aria-describedby="sizes-help @if ($errors->has('sizes') || $errors->has('sizes.*')) sizes-error @endif">
                                 <legend>AVAILABLE SIZES <span>(OPTIONAL)</span></legend>
@@ -167,6 +186,27 @@
                                     <p class="field-error" id="sizes-error" role="alert">{{ $errors->first('sizes') ?: $errors->first('sizes.*') }}</p>
                                 @endif
                             </fieldset>
+                            @php
+                                $selectedSizes = (array) old('sizes', []);
+                            @endphp
+                            <div class="seller-item-field seller-item-field-wide seller-size-stock-fields" data-size-stock-fields @if ($selectedSizes === []) hidden @endif>
+                                <p class="field-help">Set stock separately for each size. Pending orders do not reserve stock; inventory is deducted when you accept an order.</p>
+                                @error('stock_by_size') <p class="field-error" role="alert">{{ $message }}</p> @enderror
+                                <div class="seller-size-stock-grid">
+                                    @foreach ($sizes as $size)
+                                        @php
+                                            $sizeSelected = in_array($size, $selectedSizes, true);
+                                        @endphp
+                                        <div class="seller-size-stock-field" data-size-stock-field data-stock-size="{{ $size }}" @if (! $sizeSelected) hidden @endif>
+                                            <label for="stock-size-{{ $loop->index }}">SIZE {{ $size }} STOCK</label>
+                                            <input id="stock-size-{{ $loop->index }}" name="stock_by_size[{{ $size }}]" type="number" min="0" max="999999" step="1" value="{{ old('stock_by_size.'.$size, 0) }}" @required($sizeSelected) @disabled(! $sizeSelected) aria-invalid="{{ $errors->has('stock_by_size.'.$size) ? 'true' : 'false' }}" @if ($errors->has('stock_by_size.'.$size)) aria-describedby="stock-size-error-{{ $loop->index }}" @endif>
+                                            @if ($errors->has('stock_by_size.'.$size))
+                                                <p class="field-error" id="stock-size-error-{{ $loop->index }}" role="alert">{{ $errors->first('stock_by_size.'.$size) }}</p>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                             <div class="seller-item-field seller-item-field-wide" id="new-category-field" hidden>
                                 <label for="new_category">NEW CATEGORY NAME</label>
                                 <input id="new_category" name="new_category" type="text" value="{{ old('new_category') }}" maxlength="50" aria-invalid="{{ $errors->has('new_category') ? 'true' : 'false' }}" aria-describedby="new-category-help @error('new_category') new-category-error @enderror" disabled>
@@ -219,8 +259,14 @@
                                         @endif
                                         @if (! empty($product['sizes']))
                                             <p>Available sizes: {{ implode(', ', $product['sizes']) }}</p>
+                                            <p class="seller-product-stock">STOCK:
+                                                @foreach ($product['sizes'] as $size)
+                                                    {{ $size }}: {{ $product['stock_by_size'][$size] ?? 0 }}@if (! $loop->last) · @endif
+                                                @endforeach
+                                            </p>
+                                        @else
+                                            <p class="seller-product-stock">{{ $product['stock_quantity'] }} in stock{{ $product['stock_quantity'] === 0 ? ' · SOLD' : '' }}</p>
                                         @endif
-                                        <p class="seller-product-stock">{{ $product['stock_quantity'] }} in stock{{ $product['stock_quantity'] === 0 ? ' · SOLD' : '' }}</p>
                                         <p>{{ $product['description'] }}</p>
                                         <a class="seller-product-edit" href="{{ route('seller.items.edit', $id) }}">EDIT ITEM</a>
                                     </div>

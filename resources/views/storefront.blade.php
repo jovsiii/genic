@@ -94,6 +94,7 @@
                         $galleryJson = json_encode($galleryImages, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
                         $productSizes = $product['sizes'] ?? [];
                         $sizesJson = json_encode($productSizes, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                        $stockBySizeJson = json_encode((object) ($product['stock_by_size'] ?? []), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
                     @endphp
                     <article class="product-card" data-category="{{ $product['category'] }}"
                         data-product-name="{{ $product['name'] }}"
@@ -102,6 +103,7 @@
                         data-product-price="{{ $product['price_label'] ?? '' }}"
                         data-product-id="{{ $product['id'] ?? '' }}"
                         data-product-stock="{{ $product['stock_quantity'] ?? 0 }}"
+                        data-product-stock-by-size="{{ $stockBySizeJson }}"
                         data-product-images="{{ $galleryJson }}"
                         data-product-sizes="{{ $sizesJson }}">
                         <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
@@ -145,7 +147,7 @@
                         <span class="product-dialog-category" id="product-dialog-category"></span>
                         <h2 id="product-dialog-title"></h2>
                         <p class="product-dialog-price" id="product-dialog-price" hidden></p>
-                        <p class="product-dialog-stock-status" id="product-dialog-stock-status" hidden>SOLD</p>
+                        <p class="product-dialog-stock-status" id="product-dialog-stock-status" hidden></p>
                         <p id="product-dialog-description"></p>
                         @cannot('manage-seller-orders')
                             <form method="POST" action="{{ route('cart.items.store') }}" class="product-dialog-add-form" id="product-dialog-add-form" hidden>
@@ -154,6 +156,7 @@
                                 <div class="product-dialog-size-field" id="product-dialog-size-field" hidden>
                                     <label for="product-dialog-size">SIZE</label>
                                     <select id="product-dialog-size" name="size" disabled></select>
+                                    <p class="product-dialog-size-stock" id="product-dialog-size-stock" hidden></p>
                                 </div>
                                 <div class="product-dialog-quantity-field">
                                     <label for="product-dialog-quantity">QUANTITY</label>

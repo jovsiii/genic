@@ -99,7 +99,7 @@ class ProductCatalog
     }
 
     /**
-     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int}>
+     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int, stock_by_size: array<string, int>}>
      */
     public function all(): array
     {
@@ -120,11 +120,6 @@ class ProductCatalog
                 || (($product['price_cents'] ?? null) !== null && $product['price_cents'] < 1)
                 || ! (is_string($product['image_url'] ?? null) || ($product['image_url'] ?? null) === null)) {
                 throw new RuntimeException('Firebase product data is invalid.');
-            }
-
-            $stockQuantity = $product['stock_quantity'] ?? 0;
-            if (! is_int($stockQuantity) || $stockQuantity < 0) {
-                throw new RuntimeException('Firebase product stock data is invalid.');
             }
 
             if (array_key_exists('image_urls', $product)) {
@@ -157,18 +152,30 @@ class ProductCatalog
                 }
             }
 
+            if ($sizes !== []) {
+                $stockBySize = $this->normalizeStockBySize($sizes, $product['stock_by_size'] ?? []);
+                $stockQuantity = array_sum($stockBySize);
+            } else {
+                $stockQuantity = $product['stock_quantity'] ?? 0;
+                if (! is_int($stockQuantity) || $stockQuantity < 0) {
+                    throw new RuntimeException('Firebase product stock data is invalid.');
+                }
+                $stockBySize = [];
+            }
+
             $products[$id]['image_urls'] = $imageUrls;
             $products[$id]['image_url'] = $imageUrls[0] ?? null;
             $products[$id]['price_cents'] = $product['price_cents'] ?? null;
             $products[$id]['sizes'] = $sizes;
             $products[$id]['stock_quantity'] = $stockQuantity;
+            $products[$id]['stock_by_size'] = $stockBySize;
         }
 
         return $products;
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int}  $product
+     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int, stock_by_size: array<string, int>}  $product
      */
     public function create(array $product): string
     {
@@ -181,7 +188,7 @@ class ProductCatalog
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, price_cents: int, sizes: list<string>, stock_quantity?: int}  $details
+     * @param  array{name: string, category: string, description: string, price_cents: int, sizes: list<string>, stock_quantity?: int, stock_by_size?: array<string, int>}  $details
      */
     public function update(string $id, array $details): bool
     {
@@ -213,24 +220,63 @@ class ProductCatalog
             return 'This order contains an item without a product reference and cannot be accepted.';
         }
 
-        foreach ($requirements as $id => $requirement) {
+        foreach ($requirements as $id => $sizeRequirements) {
             $product = $products[$id] ?? null;
             if (! is_array($product)) {
-                return $requirement['name'].' is no longer in the catalog.';
+                $firstRequirement = array_values($sizeRequirements)[0];
+
+                return $firstRequirement['name'].' is no longer in the catalog.';
             }
 
-            $stockQuantity = $product['stock_quantity'] ?? 0;
-            if (! is_int($stockQuantity) || $stockQuantity < 0) {
-                throw new RuntimeException('Firebase product stock data is invalid.');
+            $sizes = $product['sizes'] ?? [];
+            if (! is_array($sizes) || ! array_is_list($sizes)) {
+                throw new RuntimeException('Firebase product size data is invalid.');
             }
 
-            if ($stockQuantity < $requirement['quantity']) {
-                return 'Not enough stock remains for '.$requirement['name'].'.';
+            $stockBySize = $this->normalizeStockBySize($sizes, $product['stock_by_size'] ?? []);
+            foreach ($sizeRequirements as $requirement) {
+                if ($requirement['size'] === null) {
+                    if ($sizes !== []) {
+                        return 'Choose a size for '.$requirement['name'].' before accepting this order.';
+                    }
+
+                    $stockQuantity = $product['stock_quantity'] ?? 0;
+                    if (! is_int($stockQuantity) || $stockQuantity < 0) {
+                        throw new RuntimeException('Firebase product stock data is invalid.');
+                    }
+                } else {
+                    if (! in_array($requirement['size'], $sizes, true)) {
+                        return $requirement['name'].' is no longer available in size '.$requirement['size'].'.';
+                    }
+
+                    $stockQuantity = $stockBySize[$requirement['size']];
+                }
+
+                if ($stockQuantity < $requirement['quantity']) {
+                    return 'Not enough stock remains for '.$requirement['name'].($requirement['size'] === null
+                        ? '.'
+                        : ' in size '.$requirement['size'].'.');
+                }
             }
         }
 
-        foreach ($requirements as $id => $requirement) {
-            $products[$id]['stock_quantity'] = ($products[$id]['stock_quantity'] ?? 0) - $requirement['quantity'];
+        foreach ($requirements as $id => $sizeRequirements) {
+            $sizes = $products[$id]['sizes'] ?? [];
+            $stockBySize = $this->normalizeStockBySize($sizes, $products[$id]['stock_by_size'] ?? []);
+            foreach ($sizeRequirements as $requirement) {
+                if ($requirement['size'] === null) {
+                    $products[$id]['stock_quantity'] -= $requirement['quantity'];
+
+                    continue;
+                }
+
+                $stockBySize[$requirement['size']] -= $requirement['quantity'];
+            }
+
+            if ($sizes !== []) {
+                $products[$id]['stock_by_size'] = $stockBySize;
+                $products[$id]['stock_quantity'] = array_sum($stockBySize);
+            }
         }
 
         return $products;
@@ -238,7 +284,7 @@ class ProductCatalog
 
     /**
      * @param  list<array<string, mixed>>  $items
-     * @return array<string, array{quantity: int, name: string}>|null
+     * @return array<string, array<string, array{quantity: int, name: string, size: ?string}>>|null
      */
     private function orderStockRequirements(array $items): ?array
     {
@@ -254,10 +300,43 @@ class ProductCatalog
                 return null;
             }
 
-            $requirements[$id] ??= ['quantity' => 0, 'name' => $item['name']];
-            $requirements[$id]['quantity'] += $item['quantity'];
+            $size = $item['size'] ?? null;
+            if ($size !== null && (! is_string($size) || $size === '')) {
+                throw new RuntimeException('Firebase order item size data is invalid.');
+            }
+
+            $sizeKey = $size ?? '';
+            $requirements[$id][$sizeKey] ??= ['quantity' => 0, 'name' => $item['name'], 'size' => $size];
+            $requirements[$id][$sizeKey]['quantity'] += $item['quantity'];
         }
 
         return $requirements;
+    }
+
+    /**
+     * @param  list<string>  $sizes
+     * @return array<string, int>
+     */
+    private function normalizeStockBySize(array $sizes, mixed $stockBySize): array
+    {
+        if (! is_array($stockBySize)) {
+            throw new RuntimeException('Firebase product stock data is invalid.');
+        }
+
+        $normalizedStock = [];
+        foreach ($stockBySize as $size => $quantity) {
+            $sizeName = (string) $size;
+            if (! in_array($sizeName, $sizes, true) || ! is_int($quantity) || $quantity < 0) {
+                throw new RuntimeException('Firebase product stock data is invalid.');
+            }
+
+            $normalizedStock[$sizeName] = $quantity;
+        }
+
+        foreach ($sizes as $size) {
+            $normalizedStock[$size] ??= 0;
+        }
+
+        return $normalizedStock;
     }
 }

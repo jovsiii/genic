@@ -75,13 +75,33 @@ class ConsumerOrderControllerTest extends TestCase
         ])->assertSessionMissing('cart');
     }
 
-    public function test_customer_cannot_exceed_stock_across_sizes(): void
+    public function test_customer_cannot_add_a_size_with_no_stock(): void
     {
         $product = $this->product();
         $product['sizes'] = ['S', 'M'];
-        $product['stock_quantity'] = 2;
+        $product['stock_quantity'] = 3;
+        $product['stock_by_size'] = ['S' => 0, 'M' => 3];
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('all')->twice()->andReturn(['item1' => $product]);
+        $catalog->shouldReceive('all')->once()->andReturn(['item1' => $product]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+            'size' => 'S',
+        ])->assertSessionHasErrors([
+            'quantity' => 'This item is sold out in size S.',
+        ])->assertSessionMissing('cart');
+    }
+
+    public function test_customer_stock_limits_are_independent_for_each_size(): void
+    {
+        $product = $this->product();
+        $product['sizes'] = ['S', 'M'];
+        $product['stock_quantity'] = 3;
+        $product['stock_by_size'] = ['S' => 2, 'M' => 1];
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->times(3)->andReturn(['item1' => $product]);
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->post(route('cart.items.store'), [
@@ -93,17 +113,24 @@ class ConsumerOrderControllerTest extends TestCase
             'product_id' => 'item1',
             'quantity' => 1,
             'size' => 'M',
+        ])->assertRedirect(route('cart'));
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+            'size' => 'M',
         ])->assertSessionHasErrors([
-            'quantity' => 'The requested quantity exceeds the available stock.',
-        ])->assertSessionHas('cart', ['item1--s' => 2]);
+            'quantity' => 'The requested quantity exceeds the available stock for size M.',
+        ])->assertSessionHas('cart', ['item1--s' => 2, 'item1--m' => 1]);
     }
 
     public function test_customer_must_choose_a_size_the_item_has_available(): void
     {
         $product = $this->product();
         $product['sizes'] = ['S', 'M'];
+        $product['stock_quantity'] = 6;
+        $product['stock_by_size'] = ['S' => 3, 'M' => 3];
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('all')->times(6)->andReturn(['item1' => $product]);
+        $catalog->shouldReceive('all')->times(7)->andReturn(['item1' => $product]);
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->post(route('cart.items.store'), [
@@ -139,12 +166,18 @@ class ConsumerOrderControllerTest extends TestCase
         $this->patch(route('cart.items.update', 'item1--s'), ['quantity' => 3])
             ->assertRedirect(route('cart'))
             ->assertSessionHas('cart', ['item1--s' => 3, 'item1--m' => 1]);
+        $this->patch(route('cart.items.update', 'item1--s'), ['quantity' => 4])
+            ->assertSessionHasErrors([
+                'quantity' => 'The requested quantity exceeds the available stock for size S.',
+            ])->assertSessionHas('cart', ['item1--s' => 3, 'item1--m' => 1]);
     }
 
     public function test_customer_can_submit_a_guest_order_at_the_current_catalog_price(): void
     {
         $product = $this->product();
         $product['sizes'] = ['M'];
+        $product['stock_quantity'] = 5;
+        $product['stock_by_size'] = ['M' => 5];
         $this->withSession(['cart' => ['item1--m' => 2]]);
         $catalog = Mockery::mock(ProductCatalog::class);
         $catalog->shouldReceive('all')->once()->andReturn(['item1' => $product]);
@@ -195,12 +228,17 @@ class ConsumerOrderControllerTest extends TestCase
         ], array_diff_key($savedOrder, ['created_at' => true]));
     }
 
-    public function test_checkout_refuses_a_cart_quantity_that_exceeds_current_stock(): void
+    public function test_checkout_refuses_a_cart_quantity_that_exceeds_stock_for_its_size(): void
     {
-        $this->withSession(['cart' => ['item1' => 3]]);
+        $this->withSession(['cart' => ['item1--s' => 3]]);
         $catalog = Mockery::mock(ProductCatalog::class);
         $catalog->shouldReceive('all')->once()->andReturn([
-            'item1' => [...$this->product(), 'stock_quantity' => 2],
+            'item1' => [
+                ...$this->product(),
+                'sizes' => ['S', 'M'],
+                'stock_quantity' => 10,
+                'stock_by_size' => ['S' => 2, 'M' => 8],
+            ],
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
         $database = Mockery::mock(FirebaseDatabase::class);
@@ -214,7 +252,7 @@ class ConsumerOrderControllerTest extends TestCase
             'delivery_address' => '123 Example Street, Quezon City',
         ])->assertRedirect(route('cart'))
             ->assertSessionHas('error', 'One or more items no longer have enough stock. Update your cart before checking out.')
-            ->assertSessionHas('cart', ['item1' => 3]);
+            ->assertSessionHas('cart', ['item1--s' => 3]);
     }
 
     public function test_checkout_requires_customer_contact_and_delivery_details(): void
@@ -251,7 +289,7 @@ class ConsumerOrderControllerTest extends TestCase
     }
 
     /**
-     * @return array{name: string, category: string, description: string, price_cents: int, image_url: string, image_urls: list<string>, sizes: list<string>, stock_quantity: int}
+     * @return array{name: string, category: string, description: string, price_cents: int, image_url: string, image_urls: list<string>, sizes: list<string>, stock_quantity: int, stock_by_size: array<string, int>}
      */
     private function product(): array
     {
@@ -264,6 +302,7 @@ class ConsumerOrderControllerTest extends TestCase
             'image_urls' => ['https://images.example.com/jacket.jpg'],
             'sizes' => [],
             'stock_quantity' => 5,
+            'stock_by_size' => [],
         ];
     }
 }

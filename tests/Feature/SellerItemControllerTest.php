@@ -104,6 +104,7 @@ class SellerItemControllerTest extends TestCase
             'description' => 'An easy everyday layer.',
             'stock_quantity' => 7,
             'sizes' => [],
+            'stock_by_size' => [],
             'price_cents' => 2995,
             'image_urls' => [],
             'image_url' => null,
@@ -181,12 +182,14 @@ class SellerItemControllerTest extends TestCase
             'category' => 'tshirts',
             'description' => 'An everyday tee in selected sizes.',
             'price' => '29.95',
-            'stock_quantity' => '5',
+            'stock_by_size' => ['S' => '2', 'M' => '5', 'L' => '1'],
             'sizes' => ['S', 'M', 'L'],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
         $this->assertSame(['S', 'M', 'L'], $savedProduct['sizes']);
+        $this->assertSame(['S' => 2, 'M' => 5, 'L' => 1], $savedProduct['stock_by_size']);
+        $this->assertSame(8, $savedProduct['stock_quantity']);
     }
 
     public function test_item_creation_rejects_unavailable_sizes(): void
@@ -321,7 +324,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'jackets',
             'description' => 'A refreshed description.',
             'price' => '125.50',
-            'stock_quantity' => '8',
+            'stock_by_size' => ['L' => '3', 'XL' => '5'],
             'sizes' => ['L', 'XL'],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item updated.');
@@ -331,8 +334,9 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Updated Jacket',
             'description' => 'A refreshed description.',
             'price_cents' => 12550,
-            'stock_quantity' => 8,
             'sizes' => ['L', 'XL'],
+            'stock_by_size' => ['L' => 3, 'XL' => 5],
+            'stock_quantity' => 8,
         ], $savedProduct);
     }
 
