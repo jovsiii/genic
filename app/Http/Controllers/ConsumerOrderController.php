@@ -231,7 +231,7 @@ class ConsumerOrderController extends Controller
     {
         $data = $request->validate([
             'reference_number' => ['required', 'string', 'max:80'],
-            'screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'screenshot' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'sender_name' => ['nullable', 'string', 'max:120'],
             'sender_last_four' => ['nullable', 'regex:/^\d{4}$/'],
         ]);
@@ -250,29 +250,32 @@ class ConsumerOrderController extends Controller
         }
 
         $screenshot = $data['screenshot'] ?? null;
-        if (! $screenshot instanceof UploadedFile) {
-            throw new RuntimeException('Validated payment proof upload is missing.');
+        $proofId = null;
+        if ($screenshot instanceof UploadedFile) {
+            $proofId = (string) Str::uuid();
+            $storage->uploadPaymentProof($proofId, $screenshot);
         }
-
-        $proofId = (string) Str::uuid();
-        $storage->uploadPaymentProof($proofId, $screenshot);
 
         $order['payment_reference'] = $data['reference_number'];
         $order['sender_name'] = $data['sender_name'] ?? null;
         $order['sender_last_four'] = $data['sender_last_four'] ?? null;
-        $order['proof_storage_id'] = $proofId;
+        if ($proofId !== null) {
+            $order['proof_storage_id'] = $proofId;
+        }
         $order['payment_status'] = 'submitted';
         $order['payment_proof_submitted_at'] = now()->toIso8601String();
 
         if (! $this->database->put('orders/'.$orderId, $order, $etag)) {
-            $storage->deletePaymentProof($proofId);
+            if ($proofId !== null) {
+                $storage->deletePaymentProof($proofId);
+            }
 
             return redirect()->route('checkout.complete')
                 ->with('error', 'The order changed while you submitted proof. Reload and try again.');
         }
 
         return redirect()->route('checkout.complete')
-            ->with('success', 'Payment proof submitted. The seller will verify your payment.');
+            ->with('success', 'Payment details submitted. The seller will verify your payment.');
     }
 
     /**

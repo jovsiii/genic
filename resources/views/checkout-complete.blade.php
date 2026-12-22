@@ -8,7 +8,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/storefront.css').'?v='.filemtime(public_path('css/storefront.css')) }}">
-    <script src="{{ asset('js/checkout-payment.js').'?v='.filemtime(public_path('js/checkout-payment.js')) }}" defer></script>
 </head>
 <body>
     <header class="site-header cart-header">
@@ -21,7 +20,7 @@
             <div class="eyebrow"><span class="dot"></span> GCASH PAYMENT</div>
             <div class="payment-page-meta">
                 <span class="payment-order-state payment-order-state-{{ $order['payment_status'] ?? 'pending' }}">
-                    {{ ($order['payment_status'] ?? null) === 'submitted' ? 'PROOF SUBMITTED' : (($order['payment_status'] ?? null) === 'paid' ? 'PAID' : ((($order['payment_status'] ?? null) === 'rejected' || ($order['status'] ?? null) === 'rejected') ? 'ORDER REJECTED' : 'PAYMENT DUE')) }}
+                    {{ ($order['payment_status'] ?? null) === 'submitted' ? 'DETAILS SUBMITTED' : (($order['payment_status'] ?? null) === 'paid' ? 'PAID' : ((($order['payment_status'] ?? null) === 'rejected' || ($order['status'] ?? null) === 'rejected') ? 'ORDER REJECTED' : 'PAYMENT DUE')) }}
                 </span>
                 <div class="payment-order-chip"><span class="seller-field-label">ORDER</span><strong>{{ $orderId }}</strong></div>
             </div>
@@ -56,15 +55,11 @@
                 <strong>₱{{ number_format($order['total_cents'] / 100, 2) }}</strong>
                 <small class="payment-summary-hint">Includes ₱{{ number_format(($order['shipping_fee_cents'] ?? 0) / 100, 2) }} flat shipping</small>
             </div>
-            @if (($order['payment_status'] ?? null) === 'pending')
-                <button type="button" class="payment-copy-button" data-copy-payment-amount="{{ number_format($order['total_cents'] / 100, 2, '.', '') }}">COPY AMOUNT</button>
-                <span class="payment-copy-status" id="payment-copy-status" role="status" aria-live="polite"></span>
-            @endif
         </section>
 
         @if (($order['payment_status'] ?? null) === 'submitted')
             <section class="payment-state" role="status">
-                <h2>Payment proof received.</h2>
+                <h2>Payment details received.</h2>
                 <p>The seller will verify your GCash transfer. Reference number: <strong>{{ $order['payment_reference'] }}</strong></p>
             </section>
         @elseif (($order['payment_status'] ?? null) === 'paid')
@@ -85,7 +80,7 @@
                 </li>
                 <li>
                     <span class="payment-step-number">02</span>
-                    <span><strong>Submit your proof</strong><small>Reference number + screenshot</small></span>
+                    <span><strong>Submit payment details</strong><small>Reference number required</small></span>
                 </li>
                 <li>
                     <span class="payment-step-number">03</span>
@@ -128,7 +123,7 @@
             <section class="payment-proof-section" aria-labelledby="payment-proof-heading">
                 <div class="eyebrow"><span class="dot"></span> AFTER YOU PAY</div>
                 <h2 id="payment-proof-heading"><span class="payment-section-number">02</span> Confirm your transfer<span>.</span></h2>
-                <p class="payment-proof-intro">Add the reference number from GCash and upload a screenshot of the successful transfer.</p>
+                <p class="payment-proof-intro">Enter your GCash reference number. A screenshot is optional but can help us verify your payment faster.</p>
                 <form method="POST" action="{{ route('checkout.payment-proof.store') }}" class="payment-proof-form" enctype="multipart/form-data">
                     @csrf
                     <div class="seller-item-field">
@@ -137,9 +132,9 @@
                         @error('reference_number') <p class="field-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div class="seller-item-field">
-                        <label for="payment-screenshot">PAYMENT SCREENSHOT</label>
-                        <input id="payment-screenshot" name="screenshot" type="file" accept="image/jpeg,image/png,image/webp" required>
-                        <p class="field-help">JPG, PNG, or WebP, up to 5 MB.</p>
+                        <label for="payment-screenshot">PAYMENT SCREENSHOT <span>(OPTIONAL)</span></label>
+                        <input id="payment-screenshot" name="screenshot" type="file" accept="image/jpeg,image/png,image/webp">
+                        <p class="field-help">JPG, PNG, or WebP, up to 5 MB. You can submit without an image.</p>
                         @error('screenshot') <p class="field-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div class="seller-item-field">
@@ -160,7 +155,7 @@
         <section class="order-complete-summary payment-order-details" aria-label="Order details">
             <div class="payment-order-status">
                 <span class="seller-field-label">ORDER STATUS</span>
-                <strong>{{ ($order['payment_status'] ?? null) === 'pending' ? 'Pending Payment' : (($order['payment_status'] ?? null) === 'submitted' ? 'Payment proof submitted' : ucfirst($order['status'] ?? 'pending')) }}</strong>
+                <strong>{{ ($order['payment_status'] ?? null) === 'pending' ? 'Pending Payment' : (($order['payment_status'] ?? null) === 'submitted' ? 'Payment details submitted' : ucfirst($order['status'] ?? 'pending')) }}</strong>
                 <span class="seller-field-label">ORDER NUMBER</span>
                 <strong>{{ $orderId }}</strong>
             </div>

@@ -35,7 +35,7 @@
                 <p>Payment method: {{ $order['payment_method'] === 'gcash' ? 'GCash' : ucfirst($order['payment_method']) }}</p>
             @endif
             @if (is_string($order['payment_status'] ?? null))
-                <p>Payment: {{ $order['payment_status'] === 'pending' ? 'Pending Payment' : ($order['payment_status'] === 'submitted' ? 'Proof submitted' : ucfirst($order['payment_status'])) }}</p>
+                <p>Payment: {{ $order['payment_status'] === 'pending' ? 'Pending Payment' : ($order['payment_status'] === 'submitted' ? 'Details submitted' : ucfirst($order['payment_status'])) }}</p>
             @endif
             @if (is_string($order['payment_reference'] ?? null))
                 <p>GCash reference: {{ $order['payment_reference'] }}</p>

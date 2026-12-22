@@ -308,7 +308,9 @@ class ConsumerOrderControllerTest extends TestCase
             ->assertSee('images/gcash-qr.jpg')
             ->assertSee('download="genic-gcash-qr.jpg"', false)
             ->assertSee('name="reference_number"', false)
-            ->assertSee('name="screenshot"', false);
+            ->assertSee('name="screenshot"', false)
+            ->assertSee('PAYMENT SCREENSHOT <span>(OPTIONAL)</span>', false)
+            ->assertSee('You can submit without an image.');
     }
 
     public function test_customer_can_submit_payment_proof_for_their_order(): void
@@ -348,7 +350,7 @@ class ConsumerOrderControllerTest extends TestCase
             'sender_name' => 'Alex Customer',
             'sender_last_four' => '4567',
         ])->assertRedirect(route('checkout.complete'))
-            ->assertSessionHas('success', 'Payment proof submitted. The seller will verify your payment.');
+            ->assertSessionHas('success', 'Payment details submitted. The seller will verify your payment.');
 
         $this->assertSame('submitted', $savedOrder['payment_status']);
         $this->assertSame('123456789012', $savedOrder['payment_reference']);
@@ -361,7 +363,44 @@ class ConsumerOrderControllerTest extends TestCase
         );
     }
 
-    public function test_payment_proof_requires_reference_number_and_image(): void
+    public function test_customer_can_submit_payment_reference_without_screenshot(): void
+    {
+        $this->freezeTime();
+        $this->withSession(['last_order_id' => 'GNC-1042']);
+        $order = [
+            'customer_name' => 'Alex Customer',
+            'items' => [['name' => 'Weekend Jacket', 'quantity' => 2]],
+            'status' => 'pending',
+            'payment_status' => 'pending',
+            'payment_flow' => 'gcash_proof',
+            'stock_reserved' => true,
+        ];
+        $savedOrder = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->once()->with('orders/GNC-1042')->andReturn([$order, 'v1']);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $updatedOrder, string $etag) use (&$savedOrder): bool {
+                $savedOrder = $updatedOrder;
+
+                return $path === 'orders/GNC-1042' && $etag === 'v1';
+            })->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage->shouldNotReceive('uploadPaymentProof');
+        $storage->shouldNotReceive('deletePaymentProof');
+        $this->app->instance(FirebaseStorage::class, $storage);
+
+        $this->post(route('checkout.payment-proof.store'), [
+            'reference_number' => '123456789012',
+        ])->assertRedirect(route('checkout.complete'))
+            ->assertSessionHas('success', 'Payment details submitted. The seller will verify your payment.');
+
+        $this->assertSame('submitted', $savedOrder['payment_status']);
+        $this->assertSame('123456789012', $savedOrder['payment_reference']);
+        $this->assertArrayNotHasKey('proof_storage_id', $savedOrder);
+    }
+
+    public function test_payment_proof_requires_reference_number(): void
     {
         $this->withSession(['last_order_id' => 'GNC-1042']);
         $database = Mockery::mock(FirebaseDatabase::class);
@@ -371,10 +410,7 @@ class ConsumerOrderControllerTest extends TestCase
         $storage->shouldNotReceive('uploadPaymentProof');
         $this->app->instance(FirebaseStorage::class, $storage);
 
-        $this->post(route('checkout.payment-proof.store'))->assertSessionHasErrors([
-            'reference_number',
-            'screenshot',
-        ]);
+        $this->post(route('checkout.payment-proof.store'))->assertSessionHasErrors(['reference_number']);
     }
 
     public function test_checkout_refuses_a_cart_quantity_that_exceeds_stock_for_its_size(): void
