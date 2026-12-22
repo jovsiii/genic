@@ -35,7 +35,19 @@
                 <p>Payment method: {{ $order['payment_method'] === 'gcash' ? 'GCash' : ucfirst($order['payment_method']) }}</p>
             @endif
             @if (is_string($order['payment_status'] ?? null))
-                <p>Payment: {{ ucfirst($order['payment_status']) }}</p>
+                <p>Payment: {{ $order['payment_status'] === 'pending' ? 'Pending Payment' : ($order['payment_status'] === 'submitted' ? 'Proof submitted' : ucfirst($order['payment_status'])) }}</p>
+            @endif
+            @if (is_string($order['payment_reference'] ?? null))
+                <p>GCash reference: {{ $order['payment_reference'] }}</p>
+            @endif
+            @if (is_string($order['sender_name'] ?? null))
+                <p>Sender name: {{ $order['sender_name'] }}</p>
+            @endif
+            @if (is_string($order['sender_last_four'] ?? null))
+                <p>Sender last 4 digits: {{ $order['sender_last_four'] }}</p>
+            @endif
+            @if (is_string($order['proof_storage_id'] ?? null))
+                <p><a class="seller-payment-proof-link" href="{{ route('seller.orders.payment-proof', $orderId) }}">VIEW PAYMENT SCREENSHOT <span aria-hidden="true">↗</span></a></p>
             @endif
             @if (! $showActions && is_string($order['history_date'] ?? null))
                 <p class="seller-history-date">Processed {{ $order['history_date'] }}</p>
@@ -45,7 +57,11 @@
     @if ($showActions && $order['status'] === 'pending')
         <form method="POST" action="{{ route('seller.orders.update', $orderId) }}" class="seller-order-actions">
             @csrf
-            <button class="seller-action-accept" type="submit" name="status" value="accepted">ACCEPT <span aria-hidden="true">↗</span></button>
+            @if (($order['payment_flow'] ?? null) === 'gcash_proof' && ($order['payment_status'] ?? null) !== 'submitted')
+                <span class="seller-payment-waiting">AWAITING PAYMENT PROOF</span>
+            @else
+                <button class="seller-action-accept" type="submit" name="status" value="accepted">ACCEPT <span aria-hidden="true">↗</span></button>
+            @endif
             <button class="seller-action-reject" type="submit" name="status" value="rejected">REJECT</button>
         </form>
     @endif

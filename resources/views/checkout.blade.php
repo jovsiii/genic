@@ -18,7 +18,7 @@
     <main class="checkout-page">
         <div class="eyebrow"><span class="dot"></span> ALMOST YOURS</div>
         <h1>Checkout<span>.</span></h1>
-        <p class="checkout-intro">Share your contact and delivery details. The seller will confirm your order and contact you to arrange delivery.</p>
+        <p class="checkout-intro">Share your contact and delivery details. You’ll receive your GCash payment instructions as soon as your order is placed.</p>
 
         <div class="checkout-layout">
             <section class="checkout-form-section" aria-labelledby="checkout-details-title">
@@ -61,11 +61,13 @@
                         <strong>₱{{ number_format($item['line_total_cents'] / 100, 2) }}</strong>
                     </div>
                 @endforeach
+                <div class="cart-summary-row"><span>Subtotal</span><strong>₱{{ number_format($subtotal_cents / 100, 2) }}</strong></div>
+                <div class="cart-summary-row"><span>Flat shipping</span><strong>₱{{ number_format($shipping_fee_cents / 100, 2) }}</strong></div>
                 <div class="cart-summary-row checkout-total"><span>Total</span><strong>₱{{ number_format($total_cents / 100, 2) }}</strong></div>
                 <div class="checkout-payment-note">
                     <span class="seller-field-label">PAYMENT METHOD</span>
                     <strong>GCash transfer</strong>
-                    <p>Payment is arranged manually. The seller will confirm availability and send payment details privately. Please wait for confirmation before paying.</p>
+                    <p>Your items will be reserved while you submit your GCash payment proof.</p>
                 </div>
                 <a class="checkout-back-link" href="{{ route('cart') }}">← EDIT CART</a>
             </aside>

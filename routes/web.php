@@ -18,6 +18,8 @@ Route::delete('/cart/items/{item}', [ConsumerOrderController::class, 'remove'])
 Route::get('/checkout', [ConsumerOrderController::class, 'checkout'])->name('checkout');
 Route::post('/checkout', [ConsumerOrderController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('/checkout/complete', [ConsumerOrderController::class, 'complete'])->name('checkout.complete');
+Route::post('/checkout/payment-proof', [ConsumerOrderController::class, 'submitPaymentProof'])
+    ->middleware('throttle:5,1')->name('checkout.payment-proof.store');
 Route::get('/product-images/{image}', [ProductImageController::class, 'show'])
     ->where('image', '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
     ->name('product-images.show');
@@ -40,6 +42,8 @@ Route::middleware(['auth', 'can:manage-seller-orders'])->prefix('seller')->name(
         ->where('item', '[A-Za-z0-9_-]+')->name('items.update');
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/revision', [SellerOrderController::class, 'revision'])->name('orders.revision');
+    Route::get('/orders/{order}/payment-proof', [SellerOrderController::class, 'paymentProof'])
+        ->where('order', '[A-Za-z0-9_-]+')->name('orders.payment-proof');
     Route::post('/orders/{order}', [SellerOrderController::class, 'update'])
         ->where('order', '[A-Za-z0-9_-]+')->name('orders.update');
 });

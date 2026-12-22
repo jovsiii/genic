@@ -31,6 +31,11 @@ return [
         'seller_uid' => env('FIREBASE_SELLER_UID'),
     ],
 
+    'gcash' => [
+        'number' => env('GCASH_NUMBER'),
+        'account_name' => env('GCASH_ACCOUNT_NAME'),
+    ],
+
     'cloudinary' => [
         'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
         'api_key' => env('CLOUDINARY_API_KEY'),

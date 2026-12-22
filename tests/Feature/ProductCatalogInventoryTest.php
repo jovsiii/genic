@@ -75,6 +75,49 @@ class ProductCatalogInventoryTest extends TestCase
         ], $result);
     }
 
+    public function test_rejected_order_quantities_are_returned_to_the_matching_sizes(): void
+    {
+        $catalog = new ProductCatalog(Mockery::mock(FirebaseDatabase::class));
+
+        $result = $catalog->restoreStockForOrder(['item1' => [
+            'name' => 'Jacket',
+            'sizes' => ['S', 'M'],
+            'stock_quantity' => 4,
+            'stock_by_size' => ['S' => 1, 'M' => 3],
+        ]], [
+            ['id' => 'item1', 'name' => 'Jacket', 'size' => 'S', 'quantity' => 2],
+            ['id' => 'item1', 'name' => 'Jacket', 'size' => 'M', 'quantity' => 1],
+        ]);
+
+        $this->assertSame([
+            'item1' => [
+                'name' => 'Jacket',
+                'sizes' => ['S', 'M'],
+                'stock_quantity' => 7,
+                'stock_by_size' => ['S' => 3, 'M' => 4],
+            ],
+        ], $result);
+    }
+
+    public function test_rejected_order_quantities_are_returned_to_unsized_stock(): void
+    {
+        $catalog = new ProductCatalog(Mockery::mock(FirebaseDatabase::class));
+
+        $result = $catalog->restoreStockForOrder(['item1' => [
+            'name' => 'Cap',
+            'stock_quantity' => 3,
+        ]], [
+            ['id' => 'item1', 'name' => 'Cap', 'quantity' => 2],
+        ]);
+
+        $this->assertSame([
+            'item1' => [
+                'name' => 'Cap',
+                'stock_quantity' => 5,
+            ],
+        ], $result);
+    }
+
     public function test_insufficient_stock_does_not_modify_products(): void
     {
         $products = ['item1' => ['name' => 'Jacket', 'stock_quantity' => 1]];

@@ -283,6 +283,74 @@ class ProductCatalog
     }
 
     /**
+     * @param  array<string, mixed>  $products
+     * @param  list<array<string, mixed>>  $items
+     * @return array<string, mixed>|string
+     */
+    public function restoreStockForOrder(array $products, array $items): array|string
+    {
+        $requirements = $this->orderStockRequirements($items);
+        if ($requirements === null) {
+            return 'This order contains an item without a product reference and cannot be returned to stock.';
+        }
+
+        foreach ($requirements as $id => $sizeRequirements) {
+            $product = $products[$id] ?? null;
+            if (! is_array($product)) {
+                $firstRequirement = array_values($sizeRequirements)[0];
+
+                return $firstRequirement['name'].' is no longer in the catalog.';
+            }
+
+            $sizes = $product['sizes'] ?? [];
+            if (! is_array($sizes) || ! array_is_list($sizes)) {
+                throw new RuntimeException('Firebase product size data is invalid.');
+            }
+
+            $stockBySize = $this->normalizeStockBySize($sizes, $product['stock_by_size'] ?? []);
+            foreach ($sizeRequirements as $requirement) {
+                if ($requirement['size'] === null) {
+                    if ($sizes !== []) {
+                        return 'Choose a size for '.$requirement['name'].' before returning it to stock.';
+                    }
+
+                    $stockQuantity = $product['stock_quantity'] ?? 0;
+                    if (! is_int($stockQuantity) || $stockQuantity < 0) {
+                        throw new RuntimeException('Firebase product stock data is invalid.');
+                    }
+
+                    continue;
+                }
+
+                if (! in_array($requirement['size'], $sizes, true)) {
+                    return $requirement['name'].' is no longer available in size '.$requirement['size'].'.';
+                }
+            }
+        }
+
+        foreach ($requirements as $id => $sizeRequirements) {
+            $sizes = $products[$id]['sizes'] ?? [];
+            $stockBySize = $this->normalizeStockBySize($sizes, $products[$id]['stock_by_size'] ?? []);
+            foreach ($sizeRequirements as $requirement) {
+                if ($requirement['size'] === null) {
+                    $products[$id]['stock_quantity'] = ($products[$id]['stock_quantity'] ?? 0) + $requirement['quantity'];
+
+                    continue;
+                }
+
+                $stockBySize[$requirement['size']] += $requirement['quantity'];
+            }
+
+            if ($sizes !== []) {
+                $products[$id]['stock_by_size'] = $stockBySize;
+                $products[$id]['stock_quantity'] = array_sum($stockBySize);
+            }
+        }
+
+        return $products;
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $items
      * @return array<string, array<string, array{quantity: int, name: string, size: ?string}>>|null
      */

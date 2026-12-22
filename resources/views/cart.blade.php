@@ -74,8 +74,9 @@
 
                 <aside class="cart-summary">
                     <div class="eyebrow"><span class="dot"></span> ORDER SUMMARY</div>
-                    <div class="cart-summary-row"><span>Subtotal</span><strong>₱{{ number_format($total_cents / 100, 2) }}</strong></div>
-                    <p class="cart-summary-note">Delivery and payment will be coordinated with the seller after you submit your order.</p>
+                    <div class="cart-summary-row"><span>Subtotal</span><strong>₱{{ number_format($subtotal_cents / 100, 2) }}</strong></div>
+                    <div class="cart-summary-row"><span>Flat shipping</span><strong>₱{{ number_format($shipping_fee_cents / 100, 2) }}</strong></div>
+                    <p class="cart-summary-note">Pay securely by GCash after placing your order. Your items are reserved while you submit payment proof.</p>
                     @if (collect($items)->contains(fn ($item) => $item['stock_issue']))
                         <span class="button button-dark cart-checkout-button cart-checkout-disabled" aria-disabled="true">UPDATE STOCK QUANTITIES TO CONTINUE</span>
                     @else

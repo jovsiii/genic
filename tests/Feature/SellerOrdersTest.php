@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\FirebaseDatabase;
+use App\FirebaseStorage;
 use App\ProductCatalog;
 use Illuminate\Auth\GenericUser;
 use Mockery;
@@ -21,8 +22,10 @@ class SellerOrdersTest extends TestCase
 
         $this->get('/seller/orders')->assertRedirect('/login');
         $this->get('/seller/orders/revision')->assertRedirect('/login');
+        $this->get('/seller/orders/order1/payment-proof')->assertRedirect('/login');
         $this->actingAs($this->user('customer'))->get('/seller/orders')->assertForbidden();
         $this->get('/seller/orders/revision')->assertForbidden();
+        $this->get('/seller/orders/order1/payment-proof')->assertForbidden();
         $this->post('/seller/orders/order1', ['status' => 'accepted'])->assertForbidden();
     }
 
@@ -87,32 +90,137 @@ class SellerOrdersTest extends TestCase
         $processedAt = now()->toIso8601String();
         $database = Mockery::mock(FirebaseDatabase::class);
         $items = [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]];
-        $root = [
+        $acceptedRoot = [
             'orders' => ['one' => ['status' => 'pending', 'items' => $items]],
             'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 5]],
             'categories' => [],
         ];
-        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
-        $database->shouldReceive('putRoot')->once()->with([
-            'orders' => ['one' => ['status' => 'accepted', 'items' => $items, 'processed_at' => $processedAt]],
-            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]],
+        $rejectedRoot = [
+            'orders' => ['two' => ['status' => 'pending']],
+            'products' => [],
             'categories' => [],
-        ], 'root-v1')->andReturn(true);
-        $database->shouldReceive('getWithEtag')->once()->with('orders/two')->andReturn([['status' => 'pending'], 'v2']);
-        $database->shouldReceive('put')->once()->with(
-            'orders/two',
-            ['status' => 'rejected', 'processed_at' => $processedAt],
-            'v2',
-        )->andReturn(true);
+        ];
+        $database->shouldReceive('getRootWithEtag')->twice()->andReturn(
+            [$acceptedRoot, 'root-v1'],
+            [$rejectedRoot, 'root-v2'],
+        );
+        $database->shouldReceive('putRoot')->twice()->withArgs(
+            static function (array $updatedRoot, string $etag) use ($processedAt): bool {
+                if ($etag === 'root-v1') {
+                    return ($updatedRoot['orders']['one']['status'] ?? null) === 'accepted'
+                        && ($updatedRoot['products']['item1']['stock_quantity'] ?? null) === 3
+                        && ($updatedRoot['orders']['one']['processed_at'] ?? null) === $processedAt;
+                }
+
+                return $etag === 'root-v2'
+                    && ($updatedRoot['orders']['two']['status'] ?? null) === 'rejected'
+                    && ($updatedRoot['orders']['two']['processed_at'] ?? null) === $processedAt;
+            },
+        )->andReturn(true, true);
         $this->app->instance(FirebaseDatabase::class, $database);
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('deductStockForOrder')->once()->with($root['products'], $items)
+        $catalog->shouldReceive('deductStockForOrder')->once()->with($acceptedRoot['products'], $items)
             ->andReturn(['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]]);
+        $catalog->shouldNotReceive('restoreStockForOrder');
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->post('/seller/orders/one', ['status' => 'accepted'])->assertRedirect('/seller/orders');
         $this->post('/seller/orders/two', ['status' => 'rejected'])->assertRedirect('/seller/orders');
         $this->post('/seller/orders/two', ['status' => 'pending'])->assertSessionHasErrors('status');
+    }
+
+    public function test_reserved_order_cannot_be_accepted_before_payment_proof_is_submitted(): void
+    {
+        $this->asOwner();
+        $root = [
+            'orders' => ['GNC-1042' => [
+                'status' => 'pending',
+                'payment_status' => 'pending',
+                'payment_flow' => 'gcash_proof',
+                'stock_reserved' => true,
+                'items' => [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 1]],
+            ]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 4]],
+        ];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
+        $database->shouldNotReceive('putRoot');
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldNotReceive('deductStockForOrder');
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post('/seller/orders/GNC-1042', ['status' => 'accepted'])
+            ->assertRedirect('/seller/orders')
+            ->assertSessionHas('error', 'Cannot accept this order until the customer submits payment proof.');
+    }
+
+    public function test_rejecting_reserved_order_restores_stock_and_cancels_payment(): void
+    {
+        $this->asOwner();
+        $this->freezeTime();
+        $root = [
+            'orders' => ['GNC-1042' => [
+                'status' => 'pending',
+                'payment_status' => 'pending',
+                'payment_flow' => 'gcash_proof',
+                'stock_reserved' => true,
+                'items' => [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]],
+            ]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]],
+        ];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
+        $database->shouldReceive('putRoot')->once()->withArgs(
+            static fn (array $updatedRoot, string $etag): bool => $etag === 'root-v1'
+                && ($updatedRoot['orders']['GNC-1042']['status'] ?? null) === 'rejected'
+                && ($updatedRoot['orders']['GNC-1042']['payment_status'] ?? null) === 'cancelled'
+                && ($updatedRoot['orders']['GNC-1042']['stock_reserved'] ?? null) === false
+                && ($updatedRoot['products']['item1']['stock_quantity'] ?? null) === 5,
+        )->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('restoreStockForOrder')->once()
+            ->with($root['products'], $root['orders']['GNC-1042']['items'])
+            ->andReturn(['item1' => ['name' => 'Shirt', 'stock_quantity' => 5]]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post('/seller/orders/GNC-1042', ['status' => 'rejected'])
+            ->assertRedirect('/seller/orders')
+            ->assertSessionHas('success', 'Order rejected.');
+    }
+
+    public function test_accepting_reserved_order_marks_payment_paid_without_deducting_stock_twice(): void
+    {
+        $this->asOwner();
+        $this->freezeTime();
+        $root = [
+            'orders' => ['GNC-1042' => [
+                'status' => 'pending',
+                'payment_status' => 'submitted',
+                'payment_flow' => 'gcash_proof',
+                'stock_reserved' => true,
+                'items' => [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]],
+            ]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]],
+        ];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
+        $database->shouldReceive('putRoot')->once()->withArgs(
+            static fn (array $updatedRoot, string $etag): bool => $etag === 'root-v1'
+                && ($updatedRoot['orders']['GNC-1042']['status'] ?? null) === 'accepted'
+                && ($updatedRoot['orders']['GNC-1042']['payment_status'] ?? null) === 'paid'
+                && ($updatedRoot['orders']['GNC-1042']['stock_reserved'] ?? null) === false
+                && ($updatedRoot['products']['item1']['stock_quantity'] ?? null) === 3,
+        )->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldNotReceive('deductStockForOrder');
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post('/seller/orders/GNC-1042', ['status' => 'accepted'])
+            ->assertRedirect('/seller/orders')
+            ->assertSessionHas('success', 'Order accepted.');
     }
 
     public function test_order_cannot_be_accepted_when_stock_is_insufficient(): void
@@ -198,17 +306,57 @@ class SellerOrdersTest extends TestCase
         $this->assertNotSame($initialRevision, $updatedRevision);
     }
 
+    public function test_order_revision_changes_when_payment_proof_is_submitted(): void
+    {
+        $this->asOwner();
+        $orders = ['GNC-1042' => ['status' => 'pending', 'payment_status' => 'pending']];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->twice()->with('orders')->andReturn(
+            $orders,
+            ['GNC-1042' => ['status' => 'pending', 'payment_status' => 'submitted']],
+        );
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $initialRevision = $this->get('/seller/orders/revision')->assertOk()->json('revision');
+        $updatedRevision = $this->get('/seller/orders/revision')->assertOk()->json('revision');
+
+        $this->assertNotSame($initialRevision, $updatedRevision);
+    }
+
+    public function test_owner_can_view_private_payment_proof(): void
+    {
+        $this->asOwner();
+        $proofId = 'a1234567-1234-4123-8123-123456789abc';
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->once()->with('orders/GNC-1042')->andReturn([
+            ['proof_storage_id' => $proofId],
+            'v1',
+        ]);
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage->shouldReceive('getPaymentProof')->once()->with($proofId)
+            ->andReturn(['body' => 'private proof image', 'mime' => 'image/png']);
+        $this->app->instance(FirebaseStorage::class, $storage);
+
+        $this->get(route('seller.orders.payment-proof', 'GNC-1042'))->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertSee('private proof image');
+    }
+
     public function test_conflicting_order_decisions_do_not_overwrite_the_first_decision(): void
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
-        $database->shouldReceive('getWithEtag')->twice()->with('orders/one')
-            ->andReturn([['status' => 'pending'], 'v1'], [['status' => 'accepted'], 'v2']);
-        $database->shouldReceive('put')->once()->with(
-            'orders/one',
-            Mockery::on(static fn (array $record): bool => $record['status'] === 'rejected'
-                && is_string($record['processed_at'] ?? null)),
-            'v1',
+        $database->shouldReceive('getRootWithEtag')->twice()->andReturn(
+            [['orders' => ['one' => ['status' => 'pending']], 'products' => []], 'v1'],
+            [['orders' => ['one' => ['status' => 'accepted']], 'products' => []], 'v2'],
+        );
+        $database->shouldReceive('putRoot')->once()->withArgs(
+            static fn (array $root, string $etag): bool => $etag === 'v1'
+                && ($root['orders']['one']['status'] ?? null) === 'rejected'
+                && is_string($root['orders']['one']['processed_at'] ?? null),
         )->andReturn(false);
         $this->app->instance(FirebaseDatabase::class, $database);
 

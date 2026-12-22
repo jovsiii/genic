@@ -107,6 +107,8 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-status-accepted{background:#293b29;color:#bedfae}
 .seller-status-rejected{background:#3d2928;color:#f0bbbb}
 .seller-status span{font-size:7px;margin-right:5px}
+.seller-payment-proof-link{color:var(--lime);font-size:10px;font-weight:700;letter-spacing:.06em}
+.seller-payment-waiting{align-self:center;color:#e3e7d1;font-size:10px;font-weight:700;letter-spacing:.08em}
 .seller-order-details{display:grid;grid-template-columns:1fr 2fr;gap:20px;margin-top:24px}
 .seller-order-details p,.seller-order-details ul{margin:8px 0 0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 .seller-order-details ul{list-style:none;padding:0}
@@ -353,6 +355,42 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .order-complete-summary>div{display:grid;gap:8px}
 .order-complete-summary strong,.order-complete-summary li{font-size:13px;overflow-wrap:anywhere}
 .order-complete-summary ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.payment-page{width:min(980px,90%);display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:58px 0}
+.payment-page>h1{margin:0;font-size:clamp(38px,6vw,64px)}
+.payment-page>h1 em{font-family:Georgia,serif;font-weight:400}
+.payment-intro{max-width:700px;color:var(--muted);font-size:14px;line-height:1.7}
+.payment-summary{display:flex;align-items:center;gap:18px;width:100%;padding:20px 22px;border:1px solid #343b32;background:#151915}
+.payment-summary>div{display:grid;gap:8px}
+.payment-summary>div strong{font-family:Manrope,sans-serif;font-size:32px}
+.payment-copy-button,.payment-download-button{min-height:42px;padding:0 16px;border:1px solid #596052;background:#1a1f19;color:var(--ink);font-size:10px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.payment-copy-button{margin-left:auto}
+.payment-copy-button:hover,.payment-download-button:hover{border-color:var(--lime);color:var(--lime)}
+.payment-copy-button:focus-visible,.payment-download-button:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.payment-copy-status{min-width:110px;color:var(--lime);font-size:11px}
+.payment-instructions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;width:100%;padding:24px;border:1px solid #343b32;background:#151915}
+.payment-qr-panel,.payment-account-details{display:flex;flex-direction:column;align-items:flex-start;gap:16px;min-width:0}
+.payment-qr-panel h2{margin:0;font-size:20px}
+.payment-qr-image{display:block;width:min(100%,360px);height:auto;padding:10px;background:#fff;border:1px solid #596052}
+.payment-download-button{display:inline-flex;align-items:center;gap:16px;text-decoration:none}
+.payment-mobile-help{max-width:360px;color:var(--muted);font-size:12px;line-height:1.6}
+.payment-account-details{padding:8px 0}
+.payment-account-line,.payment-order-message{display:grid;gap:8px;width:100%;padding:14px 0;border-bottom:1px solid #343b32}
+.payment-account-line strong{font-size:18px;overflow-wrap:anywhere}
+.payment-order-message p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.payment-order-message p strong{color:var(--ink)}
+.payment-order-breakdown{display:grid;gap:10px;width:100%;padding-top:2px}
+.payment-order-breakdown>div{display:flex;justify-content:space-between;gap:16px;color:var(--muted);font-size:12px}
+.payment-order-breakdown strong{color:var(--ink)}
+.payment-proof-section{width:100%;padding:24px;border:1px solid #343b32;background:#151915}
+.payment-proof-section h2{margin:12px 0 22px;font-size:28px}
+.payment-proof-section h2 span{color:var(--lime)}
+.payment-proof-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.payment-proof-form .seller-item-field input[type=file]{min-height:48px;padding:10px}
+.payment-proof-submit{grid-column:1/-1}
+.payment-state{width:100%;padding:22px;border:1px solid #697b43;background:#22291c}
+.payment-state h2{margin:0 0 8px;font-size:23px}
+.payment-state p{color:#d0d6ca;font-size:13px;line-height:1.6}
+.payment-page .order-complete-summary{margin:4px 0}
 .product-dialog-size-field label{display:block;margin:0 0 6px;color:#d0d6ca;font-size:9px;font-weight:700;letter-spacing:.1em}
 .product-dialog-add-form select{min-height:36px;padding:6px 9px;border:1px solid #596052;background:#101310;color:var(--ink);font:inherit}
 .product-dialog-add-form select:focus{outline:2px solid var(--lime);outline-offset:2px}
@@ -378,8 +416,16 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
     .cart-layout,.checkout-layout{grid-template-columns:1fr}
     .cart-summary,.checkout-summary{order:2}
 }
+@media(max-width:700px){.payment-instructions{grid-template-columns:1fr}}
 @media(max-width:560px){
     .cart-page,.checkout-page,.order-complete-page{width:90%;padding:48px 0}
+    .payment-page{width:90%;padding:48px 0}
+    .payment-summary{align-items:flex-start;flex-wrap:wrap}
+    .payment-copy-button{margin-left:0}
+    .payment-copy-status{min-width:0}
+    .payment-instructions,.payment-proof-section{padding:18px}
+    .payment-proof-form{grid-template-columns:1fr}
+    .payment-proof-submit{grid-column:1}
     .cart-item{grid-template-columns:78px minmax(0,1fr);gap:12px;padding:12px}
     .cart-item-image{grid-column:1;grid-row:1/3}
     .cart-item-content{grid-column:2;grid-row:1}

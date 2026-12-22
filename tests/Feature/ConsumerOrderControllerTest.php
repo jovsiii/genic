@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\FirebaseDatabase;
+use App\FirebaseStorage;
 use App\ProductCatalog;
 use Illuminate\Auth\GenericUser;
+use Illuminate\Http\UploadedFile;
 use Mockery;
 use Tests\TestCase;
 
@@ -174,6 +176,8 @@ class ConsumerOrderControllerTest extends TestCase
 
     public function test_customer_can_submit_a_guest_order_at_the_current_catalog_price(): void
     {
+        $this->freezeTime();
+        $this->configureGcash();
         $product = $this->product();
         $product['sizes'] = ['M'];
         $product['stock_quantity'] = 5;
@@ -186,14 +190,44 @@ class ConsumerOrderControllerTest extends TestCase
         $savedPath = null;
         $savedOrder = null;
         $database = Mockery::mock(FirebaseDatabase::class);
-        $database->shouldReceive('put')->once()
-            ->withArgs(function (string $path, array $order) use (&$savedPath, &$savedOrder): bool {
-                $savedPath = $path;
-                $savedOrder = $order;
+        $root = [
+            'order_sequence' => 1041,
+            'orders' => [],
+            'products' => ['item1' => [
+                'name' => 'Weekend Jacket',
+                'sizes' => ['M'],
+                'stock_quantity' => 5,
+                'stock_by_size' => ['M' => 5],
+            ]],
+        ];
+        $reservedProducts = ['item1' => [
+            'name' => 'Weekend Jacket',
+            'sizes' => ['M'],
+            'stock_quantity' => 3,
+            'stock_by_size' => ['M' => 3],
+        ]];
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
+        $catalog->shouldReceive('deductStockForOrder')->once()
+            ->with($root['products'], [[
+                'id' => 'item1',
+                'name' => 'Weekend Jacket',
+                'category' => 'jackets',
+                'image_url' => 'https://images.example.com/jacket.jpg',
+                'size' => 'M',
+                'quantity' => 2,
+                'unit_price_cents' => 4599,
+                'line_total_cents' => 9198,
+            ]])->andReturn($reservedProducts);
+        $database->shouldReceive('putRoot')->once()
+            ->withArgs(function (array $updatedRoot, string $etag) use (&$savedPath, &$savedOrder): bool {
+                $savedPath = 'orders/GNC-1042';
+                $savedOrder = $updatedRoot['orders']['GNC-1042'] ?? null;
 
-                return preg_match('/^orders\/[0-9a-f-]{36}$/D', $path) === 1;
-            })
-            ->andReturn(true);
+                return $etag === 'root-v1'
+                    && ($updatedRoot['order_sequence'] ?? null) === 1042
+                    && ($updatedRoot['products']['item1']['stock_quantity'] ?? null) === 3
+                    && is_array($savedOrder);
+            })->andReturn(true);
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->post(route('checkout.store'), [
@@ -203,9 +237,10 @@ class ConsumerOrderControllerTest extends TestCase
             'delivery_address' => '123 Example Street, Quezon City',
             'total_cents' => 1,
         ])->assertRedirect(route('checkout.complete'))
-            ->assertSessionMissing('cart');
+            ->assertSessionMissing('cart')
+            ->assertSessionHas('last_order_id', 'GNC-1042');
 
-        $this->assertIsString($savedPath);
+        $this->assertSame('orders/GNC-1042', $savedPath);
         $this->assertSame([
             'customer_name' => 'Alex Customer',
             'customer_email' => 'alex@example.com',
@@ -221,16 +256,22 @@ class ConsumerOrderControllerTest extends TestCase
                 'unit_price_cents' => 4599,
                 'line_total_cents' => 9198,
             ]],
-            'total_cents' => 9198,
+            'subtotal_cents' => 9198,
+            'shipping_fee_cents' => 5000,
+            'total_cents' => 14198,
             'currency' => 'PHP',
             'status' => 'pending',
             'payment_method' => 'gcash',
-            'payment_status' => 'unpaid',
+            'payment_status' => 'pending',
+            'payment_flow' => 'gcash_proof',
+            'stock_reserved' => true,
         ], array_diff_key($savedOrder, ['created_at' => true]));
+        $this->assertSame(now()->toIso8601String(), $savedOrder['created_at']);
     }
 
-    public function test_checkout_explains_the_private_manual_gcash_payment_process(): void
+    public function test_checkout_shows_the_flat_shipping_fee_and_immediate_gcash_payment(): void
     {
+        $this->configureGcash();
         $this->withSession(['cart' => ['item1' => 1]]);
         $catalog = Mockery::mock(ProductCatalog::class);
         $catalog->shouldReceive('all')->once()->andReturn(['item1' => $this->product()]);
@@ -238,8 +279,102 @@ class ConsumerOrderControllerTest extends TestCase
 
         $this->get(route('checkout'))->assertOk()
             ->assertSee('GCash transfer')
-            ->assertSee('send payment details privately')
-            ->assertSee('wait for confirmation before paying');
+            ->assertSee('receive your GCash payment instructions')
+            ->assertSee('Flat shipping')
+            ->assertSee('₱50.00');
+    }
+
+    public function test_order_payment_page_displays_the_amount_qr_and_gcash_account_details(): void
+    {
+        $this->configureGcash();
+        $this->withSession(['last_order_id' => 'GNC-1042']);
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->once()->with('orders/GNC-1042')->andReturn([[
+            'customer_name' => 'Alex Customer',
+            'items' => [['name' => 'Weekend Jacket', 'quantity' => 2]],
+            'subtotal_cents' => 9198,
+            'shipping_fee_cents' => 5000,
+            'total_cents' => 14198,
+            'status' => 'pending',
+            'payment_status' => 'pending',
+        ], 'v1']);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->get(route('checkout.complete'))->assertOk()
+            ->assertSee('GNC-1042')
+            ->assertSee('₱141.98')
+            ->assertSee('09760000000')
+            ->assertSee('Test Account')
+            ->assertSee('images/gcash-qr.jpg')
+            ->assertSee('download="genic-gcash-qr.jpg"', false)
+            ->assertSee('name="reference_number"', false)
+            ->assertSee('name="screenshot"', false);
+    }
+
+    public function test_customer_can_submit_payment_proof_for_their_order(): void
+    {
+        $this->freezeTime();
+        $this->withSession(['last_order_id' => 'GNC-1042']);
+        $order = [
+            'customer_name' => 'Alex Customer',
+            'items' => [['name' => 'Weekend Jacket', 'quantity' => 2]],
+            'status' => 'pending',
+            'payment_status' => 'pending',
+            'payment_flow' => 'gcash_proof',
+            'stock_reserved' => true,
+        ];
+        $savedOrder = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->once()->with('orders/GNC-1042')->andReturn([$order, 'v1']);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $updatedOrder, string $etag) use (&$savedOrder): bool {
+                $savedOrder = $updatedOrder;
+
+                return $path === 'orders/GNC-1042' && $etag === 'v1';
+            })->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage->shouldReceive('uploadPaymentProof')->once()
+            ->withArgs(fn (string $id, UploadedFile $screenshot): bool => preg_match(
+                '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD',
+                $id,
+            ) === 1 && $screenshot->getClientOriginalName() === 'payment.png');
+        $storage->shouldNotReceive('deletePaymentProof');
+        $this->app->instance(FirebaseStorage::class, $storage);
+
+        $this->post(route('checkout.payment-proof.store'), [
+            'reference_number' => '123456789012',
+            'screenshot' => $this->paymentProofImage(),
+            'sender_name' => 'Alex Customer',
+            'sender_last_four' => '4567',
+        ])->assertRedirect(route('checkout.complete'))
+            ->assertSessionHas('success', 'Payment proof submitted. The seller will verify your payment.');
+
+        $this->assertSame('submitted', $savedOrder['payment_status']);
+        $this->assertSame('123456789012', $savedOrder['payment_reference']);
+        $this->assertSame('Alex Customer', $savedOrder['sender_name']);
+        $this->assertSame('4567', $savedOrder['sender_last_four']);
+        $this->assertSame(now()->toIso8601String(), $savedOrder['payment_proof_submitted_at']);
+        $this->assertMatchesRegularExpression(
+            '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD',
+            $savedOrder['proof_storage_id'],
+        );
+    }
+
+    public function test_payment_proof_requires_reference_number_and_image(): void
+    {
+        $this->withSession(['last_order_id' => 'GNC-1042']);
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldNotReceive('getWithEtag');
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $storage = Mockery::mock(FirebaseStorage::class);
+        $storage->shouldNotReceive('uploadPaymentProof');
+        $this->app->instance(FirebaseStorage::class, $storage);
+
+        $this->post(route('checkout.payment-proof.store'))->assertSessionHasErrors([
+            'reference_number',
+            'screenshot',
+        ]);
     }
 
     public function test_checkout_refuses_a_cart_quantity_that_exceeds_stock_for_its_size(): void
@@ -318,5 +453,21 @@ class ConsumerOrderControllerTest extends TestCase
             'stock_quantity' => 5,
             'stock_by_size' => [],
         ];
+    }
+
+    private function configureGcash(): void
+    {
+        config([
+            'services.gcash.number' => '09760000000',
+            'services.gcash.account_name' => 'Test Account',
+        ]);
+    }
+
+    private function paymentProofImage(): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent(
+            'payment.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0XQAAAAASUVORK5CYII='),
+        );
     }
 }

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\FirebaseDatabase;
+use App\FirebaseStorage;
 use App\ProductCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -121,6 +123,8 @@ class ConsumerOrderController extends Controller
             return redirect()->route('cart')->with('error', 'One or more items no longer have enough stock. Update your cart before checking out.');
         }
 
+        $this->gcashDetails();
+
         return view('checkout', $cart);
     }
 
@@ -140,29 +144,67 @@ class ConsumerOrderController extends Controller
             return redirect()->route('cart')->with('error', 'One or more items no longer have enough stock. Update your cart before checking out.');
         }
 
-        $orderId = (string) Str::uuid();
+        $this->gcashDetails();
+        $items = array_map(
+            static fn (array $item): array => array_diff_key($item, [
+                'cart_key' => true,
+                'stock_quantity' => true,
+                'stock_issue' => true,
+            ]),
+            $cart['items'],
+        );
         $order = [
             'customer_name' => $customer['customer_name'],
             'customer_email' => $customer['customer_email'],
             'customer_phone' => $customer['customer_phone'],
             'delivery_address' => $customer['delivery_address'],
-            'items' => array_map(
-                static fn (array $item): array => array_diff_key($item, [
-                    'cart_key' => true,
-                    'stock_quantity' => true,
-                    'stock_issue' => true,
-                ]),
-                $cart['items'],
-            ),
+            'items' => $items,
+            'subtotal_cents' => $cart['subtotal_cents'],
+            'shipping_fee_cents' => $cart['shipping_fee_cents'],
             'total_cents' => $cart['total_cents'],
             'currency' => 'PHP',
             'status' => 'pending',
             'payment_method' => 'gcash',
-            'payment_status' => 'unpaid',
+            'payment_status' => 'pending',
+            'payment_flow' => 'gcash_proof',
+            'stock_reserved' => true,
             'created_at' => now()->toIso8601String(),
         ];
-        if (! $this->database->put('orders/'.$orderId, $order)) {
-            throw new RuntimeException('Could not save the order to Firebase.');
+        $orderId = null;
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            [$root, $etag] = $this->database->getRootWithEtag();
+            if (! is_array($root) || ! is_array($root['products'] ?? null)) {
+                throw new RuntimeException('Firebase product data is invalid.');
+            }
+
+            $orders = $root['orders'] ?? [];
+            if (! is_array($orders)) {
+                throw new RuntimeException('Firebase order data is invalid.');
+            }
+
+            $reservedProducts = $this->catalog->deductStockForOrder($root['products'], $items);
+            if (is_string($reservedProducts)) {
+                return redirect()->route('cart')->with(
+                    'error',
+                    'One or more items no longer have enough stock. Update your cart before checking out.',
+                );
+            }
+
+            $nextOrderNumber = $this->nextOrderNumber($root, $orders);
+            $orderId = 'GNC-'.$nextOrderNumber;
+            $root['order_sequence'] = $nextOrderNumber;
+            $root['orders'][$orderId] = $order;
+            $root['products'] = $reservedProducts;
+
+            if ($this->database->putRoot($root, $etag)) {
+                break;
+            }
+
+            $orderId = null;
+        }
+
+        if (! is_string($orderId)) {
+            throw new RuntimeException('Could not reserve stock for the order after concurrent changes. Try again.');
         }
 
         session()->forget('cart');
@@ -174,18 +216,67 @@ class ConsumerOrderController extends Controller
     public function complete(): View
     {
         $orderId = session('last_order_id');
-        abort_unless(is_string($orderId) && Str::isUuid($orderId), 404);
+        abort_unless(is_string($orderId) && preg_match('/^GNC-\d{4,}$/D', $orderId) === 1, 404);
         [$order] = $this->database->getWithEtag('orders/'.$orderId);
         abort_unless(is_array($order) && is_array($order['items'] ?? null), 404);
 
         return view('checkout-complete', [
             'orderId' => $orderId,
             'order' => $order,
+            ...$this->gcashDetails(),
         ]);
     }
 
+    public function submitPaymentProof(Request $request, FirebaseStorage $storage): RedirectResponse
+    {
+        $data = $request->validate([
+            'reference_number' => ['required', 'string', 'max:80'],
+            'screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'sender_name' => ['nullable', 'string', 'max:120'],
+            'sender_last_four' => ['nullable', 'regex:/^\d{4}$/'],
+        ]);
+        $orderId = session('last_order_id');
+        abort_unless(is_string($orderId) && preg_match('/^GNC-\d{4,}$/D', $orderId) === 1, 404);
+        [$order, $etag] = $this->database->getWithEtag('orders/'.$orderId);
+        abort_if($order === null, 404);
+        if (! is_array($order) || ! is_array($order['items'] ?? null)) {
+            throw new RuntimeException('Firebase order data is invalid.');
+        }
+        if (($order['payment_flow'] ?? null) !== 'gcash_proof'
+            || ($order['status'] ?? null) !== 'pending'
+            || ($order['payment_status'] ?? null) !== 'pending') {
+            return redirect()->route('checkout.complete')
+                ->with('error', 'This order is no longer waiting for payment proof.');
+        }
+
+        $screenshot = $data['screenshot'] ?? null;
+        if (! $screenshot instanceof UploadedFile) {
+            throw new RuntimeException('Validated payment proof upload is missing.');
+        }
+
+        $proofId = (string) Str::uuid();
+        $storage->uploadPaymentProof($proofId, $screenshot);
+
+        $order['payment_reference'] = $data['reference_number'];
+        $order['sender_name'] = $data['sender_name'] ?? null;
+        $order['sender_last_four'] = $data['sender_last_four'] ?? null;
+        $order['proof_storage_id'] = $proofId;
+        $order['payment_status'] = 'submitted';
+        $order['payment_proof_submitted_at'] = now()->toIso8601String();
+
+        if (! $this->database->put('orders/'.$orderId, $order, $etag)) {
+            $storage->deletePaymentProof($proofId);
+
+            return redirect()->route('checkout.complete')
+                ->with('error', 'The order changed while you submitted proof. Reload and try again.');
+        }
+
+        return redirect()->route('checkout.complete')
+            ->with('success', 'Payment proof submitted. The seller will verify your payment.');
+    }
+
     /**
-     * @return array{items: list<array{id: string, cart_key: string, name: string, category: string, image_url: ?string, size: ?string, quantity: int, unit_price_cents: int, line_total_cents: int, stock_quantity: int, stock_issue: bool}>, total_cents: int}
+     * @return array{items: list<array{id: string, cart_key: string, name: string, category: string, image_url: ?string, size: ?string, quantity: int, unit_price_cents: int, line_total_cents: int, stock_quantity: int, stock_issue: bool}>, subtotal_cents: int, shipping_fee_cents: int, total_cents: int}
      */
     private function cartContents(): array
     {
@@ -219,7 +310,53 @@ class ConsumerOrderController extends Controller
             $items[$index]['stock_issue'] = $item['quantity'] > $item['stock_quantity'];
         }
 
-        return ['items' => $items, 'total_cents' => $totalCents];
+        $shippingFeeCents = config('checkout.shipping_fee_cents');
+        if (! is_int($shippingFeeCents) || $shippingFeeCents < 0) {
+            throw new RuntimeException('Checkout shipping fee configuration is invalid.');
+        }
+
+        return [
+            'items' => $items,
+            'subtotal_cents' => $totalCents,
+            'shipping_fee_cents' => $shippingFeeCents,
+            'total_cents' => $totalCents + $shippingFeeCents,
+        ];
+    }
+
+    /**
+     * @return array{gcashNumber: string, gcashAccountName: string}
+     */
+    private function gcashDetails(): array
+    {
+        $number = config('services.gcash.number');
+        $accountName = config('services.gcash.account_name');
+        if (! is_string($number) || trim($number) === ''
+            || ! is_string($accountName) || trim($accountName) === '') {
+            throw new RuntimeException('GCash payment details are not configured.');
+        }
+
+        return ['gcashNumber' => $number, 'gcashAccountName' => $accountName];
+    }
+
+    /**
+     * @param  array<string, mixed>  $root
+     * @param  array<string, mixed>  $orders
+     */
+    private function nextOrderNumber(array $root, array $orders): int
+    {
+        $lastOrderNumber = $root['order_sequence'] ?? 1000;
+        if (! is_int($lastOrderNumber) || $lastOrderNumber < 1000) {
+            throw new RuntimeException('Firebase order sequence data is invalid.');
+        }
+
+        foreach (array_keys($orders) as $existingOrderId) {
+            if (is_string($existingOrderId)
+                && preg_match('/^GNC-(\d+)$/D', $existingOrderId, $matches) === 1) {
+                $lastOrderNumber = max($lastOrderNumber, (int) $matches[1]);
+            }
+        }
+
+        return $lastOrderNumber + 1;
     }
 
     /**

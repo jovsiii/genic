@@ -31,6 +31,24 @@ class FirebaseStorageTest extends TestCase
             && str_contains($request->url(), 'ifGenerationMatch=0'));
     }
 
+    public function test_payment_proof_upload_uses_a_private_storage_object_name(): void
+    {
+        $this->configureStorage();
+        Http::preventStrayRequests();
+        Http::fake(['https://storage.googleapis.com/upload/storage/v1/b/example.firebasestorage.app/o*' => Http::response([], 200)]);
+        $file = UploadedFile::fake()->createWithContent('payment.png', 'image data');
+        $id = 'a1234567-1234-4123-8123-123456789abc';
+
+        app(FirebaseStorage::class)->uploadPaymentProof($id, $file);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && $request->hasHeader('Authorization', 'Bearer test-token')
+            && $request->hasHeader('Content-Type', 'image/png')
+            && $request->body() === 'image data'
+            && str_contains($request->url(), 'name=payment-proofs%2F'.$id)
+            && str_contains($request->url(), 'ifGenerationMatch=0'));
+    }
+
     public function test_public_image_route_serves_the_stored_picture(): void
     {
         $this->configureStorage();
@@ -61,6 +79,40 @@ class FirebaseStorageTest extends TestCase
 
         $this->get(route('product-images.show', 'a1234567-1234-4123-8123-123456789abc'))->assertNotFound();
         Http::assertSentCount(1);
+    }
+
+    public function test_payment_proof_can_be_retrieved_from_private_storage(): void
+    {
+        $this->configureStorage();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://storage.googleapis.com/storage/v1/b/example.firebasestorage.app/o/*' => Http::response('proof bytes', 200, ['Content-Type' => 'image/jpeg']),
+        ]);
+        $id = 'a1234567-1234-4123-8123-123456789abc';
+
+        $proof = app(FirebaseStorage::class)->getPaymentProof($id);
+
+        $this->assertSame(['body' => 'proof bytes', 'mime' => 'image/jpeg'], $proof);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+            && $request->hasHeader('Authorization', 'Bearer test-token')
+            && str_contains($request->url(), 'payment-proofs%2F'.$id)
+            && str_contains($request->url(), 'alt=media'));
+    }
+
+    public function test_payment_proof_cleanup_deletes_its_private_storage_object(): void
+    {
+        $this->configureStorage();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://storage.googleapis.com/storage/v1/b/example.firebasestorage.app/o/*' => Http::response([], 204),
+        ]);
+        $id = 'a1234567-1234-4123-8123-123456789abc';
+
+        app(FirebaseStorage::class)->deletePaymentProof($id);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE'
+            && $request->hasHeader('Authorization', 'Bearer test-token')
+            && str_contains($request->url(), 'payment-proofs%2F'.$id));
     }
 
     public function test_storage_upload_failures_are_reported(): void
