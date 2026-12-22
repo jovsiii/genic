@@ -162,6 +162,10 @@ class SellerOrdersTest extends TestCase
         $this->get('/seller/orders')->assertOk()->assertSeeTextInOrder([
             'Total orders', '4', 'Pending', '2', 'Accepted', '1', 'Rejected', '1',
         ])->assertSee('/seller/orders/one', false)
+            ->assertSee('href="#accepted-history"', false)
+            ->assertSee('href="#rejected-history"', false)
+            ->assertSee('id="accepted-history"', false)
+            ->assertSee('id="rejected-history"', false)
             ->assertSee('Tee')->assertSee('Jacket')
             ->assertSee('Shorts')->assertSee('Cap')
             ->assertSee('Accepted history')->assertSee('Rejected history')

@@ -70,8 +70,12 @@
                 <section class="seller-stats" aria-label="Order summary">
                     <div class="seller-stat seller-stat-featured"><span>Total orders</span><strong>{{ count($orders) }}</strong><small>ALL ORDERS</small></div>
                     <div class="seller-stat"><span>Pending</span><strong>{{ $statusCounts->get('pending', 0) }}</strong><small>AWAITING RESPONSE</small></div>
-                    <div class="seller-stat"><span>Accepted</span><strong>{{ $statusCounts->get('accepted', 0) }}</strong><small>CONFIRMED</small></div>
-                    <div class="seller-stat"><span>Rejected</span><strong>{{ $statusCounts->get('rejected', 0) }}</strong><small>NOT ACCEPTED</small></div>
+                    <a class="seller-stat seller-stat-link" href="#accepted-history" aria-label="View accepted order history, {{ count($acceptedOrders) }} {{ count($acceptedOrders) === 1 ? 'order' : 'orders' }}">
+                        <span>Accepted</span><strong>{{ $statusCounts->get('accepted', 0) }}</strong><small>CONFIRMED</small>
+                    </a>
+                    <a class="seller-stat seller-stat-link" href="#rejected-history" aria-label="View rejected order history, {{ count($rejectedOrders) }} {{ count($rejectedOrders) === 1 ? 'order' : 'orders' }}">
+                        <span>Rejected</span><strong>{{ $statusCounts->get('rejected', 0) }}</strong><small>NOT ACCEPTED</small>
+                    </a>
                 </section>
 
                 <section class="seller-orders" aria-labelledby="seller-orders-heading">
@@ -100,11 +104,8 @@
                 </section>
 
                 <section class="seller-order-history" aria-label="Processed order history">
-                    <details class="seller-history-section" id="accepted-history">
-                        <summary>
-                            <span>Accepted history</span>
-                            <strong>{{ count($acceptedOrders) }}</strong>
-                        </summary>
+                    <section class="seller-history-section" id="accepted-history" aria-labelledby="accepted-history-heading">
+                        <header class="seller-history-heading"><h2 id="accepted-history-heading">Accepted history</h2></header>
                         <div class="seller-history-list">
                             @forelse ($acceptedOrders as $id => $order)
                                 @include('seller.partials.order-card', ['orderId' => $id, 'order' => $order, 'showActions' => false])
@@ -112,13 +113,10 @@
                                 <p class="seller-history-empty">No accepted orders yet.</p>
                             @endforelse
                         </div>
-                    </details>
+                    </section>
 
-                    <details class="seller-history-section" id="rejected-history">
-                        <summary>
-                            <span>Rejected history</span>
-                            <strong>{{ count($rejectedOrders) }}</strong>
-                        </summary>
+                    <section class="seller-history-section" id="rejected-history" aria-labelledby="rejected-history-heading">
+                        <header class="seller-history-heading"><h2 id="rejected-history-heading">Rejected history</h2></header>
                         <div class="seller-history-list">
                             @forelse ($rejectedOrders as $id => $order)
                                 @include('seller.partials.order-card', ['orderId' => $id, 'order' => $order, 'showActions' => false])
@@ -126,7 +124,7 @@
                                 <p class="seller-history-empty">No rejected orders yet.</p>
                             @endforelse
                         </div>
-                    </details>
+                    </section>
                 </section>
                 <footer class="seller-footer"><span>© {{ date('Y') }} GENIC. ALL GOOD THINGS.</span><span>GOOD CLOTHES. GOOD ENERGY. ✳</span></footer>
             </main>
