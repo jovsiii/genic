@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -29,6 +30,12 @@ class SellerOrderController extends Controller
                 || ! in_array($order['status'] ?? null, ['pending', 'accepted', 'rejected'], true)) {
                 throw new RuntimeException('Firebase order data is invalid.');
             }
+            foreach (['created_at', 'processed_at'] as $timestampField) {
+                if (isset($order[$timestampField])
+                    && (! is_string($order[$timestampField]) || strtotime($order[$timestampField]) === false)) {
+                    throw new RuntimeException('Firebase order timestamp data is invalid.');
+                }
+            }
             foreach ($order['items'] as $item) {
                 if (! is_array($item) || ! is_string($item['name'] ?? null)
                     || ! is_int($item['quantity'] ?? null) || $item['quantity'] < 1) {
@@ -41,10 +48,14 @@ class SellerOrderController extends Controller
             $orders,
             static fn (array $order): bool => $order['status'] === 'pending',
         );
+        $acceptedOrders = $this->historyOrders($orders, 'accepted');
+        $rejectedOrders = $this->historyOrders($orders, 'rejected');
 
         return response()->view('seller.orders', [
             'orders' => $orders,
             'pendingOrders' => $pendingOrders,
+            'acceptedOrders' => $acceptedOrders,
+            'rejectedOrders' => $rejectedOrders,
             'ordersRevision' => $this->ordersRevision($orders),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -78,6 +89,7 @@ class SellerOrderController extends Controller
                 return redirect()->route('seller.orders.index')->with('error', 'This order has already been processed.');
             }
             $record['status'] = 'rejected';
+            $record['processed_at'] = now()->toIso8601String();
             if ($this->database->put($path, $record, $etag)) {
                 return redirect()->route('seller.orders.index')->with('success', 'Order rejected.');
             }
@@ -122,6 +134,7 @@ class SellerOrderController extends Controller
             }
 
             $record['status'] = 'accepted';
+            $record['processed_at'] = now()->toIso8601String();
             $root['orders'][$order] = $record;
             $root['products'] = $updatedProducts;
 
@@ -131,6 +144,34 @@ class SellerOrderController extends Controller
         }
 
         throw new RuntimeException('Could not accept order after concurrent changes. Reload and try again.');
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $orders
+     * @return array<string|int, array<string, mixed>>
+     */
+    private function historyOrders(array $orders, string $status): array
+    {
+        $historyOrders = array_filter(
+            $orders,
+            static fn (array $order): bool => $order['status'] === $status,
+        );
+        uasort($historyOrders, static function (array $first, array $second): int {
+            $firstTimestamp = $first['processed_at'] ?? $first['created_at'] ?? '';
+            $secondTimestamp = $second['processed_at'] ?? $second['created_at'] ?? '';
+
+            return strcmp($secondTimestamp, $firstTimestamp);
+        });
+
+        foreach ($historyOrders as &$order) {
+            $timestamp = $order['processed_at'] ?? $order['created_at'] ?? null;
+            $order['history_date'] = is_string($timestamp)
+                ? Carbon::parse($timestamp)->format('M j, Y g:i A')
+                : null;
+        }
+        unset($order);
+
+        return $historyOrders;
     }
 
     /**

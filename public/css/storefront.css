@@ -109,6 +109,17 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-order-details ul{list-style:none;padding:0}
 .seller-order-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 .seller-order-actions button{min-height:42px;padding:0 17px;font-size:10px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.seller-order-history{display:grid;gap:12px;margin-top:26px}
+.seller-history-section{border:1px solid #343b32;background:#151915}
+.seller-history-section summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 22px;cursor:pointer;list-style:none;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.seller-history-section summary::-webkit-details-marker{display:none}
+.seller-history-section summary:after{content:"+";margin-left:auto;color:var(--lime);font-size:16px}
+.seller-history-section[open] summary:after{content:"−"}
+.seller-history-section summary strong{color:var(--lime)}
+.seller-history-list{padding:0 12px 12px}
+.seller-history-list .seller-order{margin-top:0;margin-bottom:10px}
+.seller-history-date{color:var(--muted);font-size:11px}
+.seller-history-empty{padding:0 10px 8px;color:var(--muted);font-size:13px}
 .seller-items-section{margin-top:42px}
 .seller-item-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;background:#191e18;border:1px solid #343b32;padding:24px}
 .seller-item-field{display:flex;flex-direction:column;gap:9px}

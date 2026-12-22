@@ -63,6 +63,10 @@ class SellerOrdersTest extends TestCase
             ->assertSee('No orders yet.')
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('Live updates active')
+            ->assertSee('Accepted history')
+            ->assertSee('Rejected history')
+            ->assertSee('No accepted orders yet.')
+            ->assertSee('No rejected orders yet.')
             ->assertDontSee('seller-pending-orders-notice', false);
         $this->get('/seller/orders')->assertOk()->assertSee('Shirt')->assertSee('&lt;script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('ACCEPT')->assertSee('REJECT')
@@ -79,6 +83,8 @@ class SellerOrdersTest extends TestCase
     public function test_owner_can_accept_or_reject_pending_orders(): void
     {
         $this->asOwner();
+        $this->freezeTime();
+        $processedAt = now()->toIso8601String();
         $database = Mockery::mock(FirebaseDatabase::class);
         $items = [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]];
         $root = [
@@ -88,12 +94,16 @@ class SellerOrdersTest extends TestCase
         ];
         $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
         $database->shouldReceive('putRoot')->once()->with([
-            'orders' => ['one' => ['status' => 'accepted', 'items' => $items]],
+            'orders' => ['one' => ['status' => 'accepted', 'items' => $items, 'processed_at' => $processedAt]],
             'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]],
             'categories' => [],
         ], 'root-v1')->andReturn(true);
         $database->shouldReceive('getWithEtag')->once()->with('orders/two')->andReturn([['status' => 'pending'], 'v2']);
-        $database->shouldReceive('put')->once()->with('orders/two', ['status' => 'rejected'], 'v2')->andReturn(true);
+        $database->shouldReceive('put')->once()->with(
+            'orders/two',
+            ['status' => 'rejected', 'processed_at' => $processedAt],
+            'v2',
+        )->andReturn(true);
         $this->app->instance(FirebaseDatabase::class, $database);
         $catalog = Mockery::mock(ProductCatalog::class);
         $catalog->shouldReceive('deductStockForOrder')->once()->with($root['products'], $items)
@@ -134,8 +144,18 @@ class SellerOrdersTest extends TestCase
         $database->shouldReceive('get')->once()->with('orders')->andReturn([
             'one' => ['customer_name' => 'Alex', 'status' => 'pending', 'items' => [['name' => 'Tee', 'quantity' => 1]]],
             'two' => ['customer_name' => 'Sam', 'status' => 'pending', 'items' => [['name' => 'Jacket', 'quantity' => 1]]],
-            'three' => ['customer_name' => 'Lee', 'status' => 'accepted', 'items' => [['name' => 'Shorts', 'quantity' => 1]]],
-            'four' => ['customer_name' => 'Mo', 'status' => 'rejected', 'items' => [['name' => 'Cap', 'quantity' => 1]]],
+            'three' => [
+                'customer_name' => 'Lee',
+                'status' => 'accepted',
+                'items' => [['name' => 'Shorts', 'quantity' => 1]],
+                'processed_at' => '2024-01-03T00:00:00+00:00',
+            ],
+            'four' => [
+                'customer_name' => 'Mo',
+                'status' => 'rejected',
+                'items' => [['name' => 'Cap', 'quantity' => 1]],
+                'processed_at' => '2024-01-04T00:00:00+00:00',
+            ],
         ]);
         $this->app->instance(FirebaseDatabase::class, $database);
 
@@ -143,9 +163,10 @@ class SellerOrdersTest extends TestCase
             'Total orders', '4', 'Pending', '2', 'Accepted', '1', 'Rejected', '1',
         ])->assertSee('/seller/orders/one', false)
             ->assertSee('Tee')->assertSee('Jacket')
-            ->assertDontSee('Shorts')->assertDontSee('Cap')
-            ->assertDontSee('/seller/orders/three', false)
-            ->assertDontSee('/seller/orders/four', false)
+            ->assertSee('Shorts')->assertSee('Cap')
+            ->assertSee('Accepted history')->assertSee('Rejected history')
+            ->assertSee('Processed Jan 3, 2024 12:00 AM')
+            ->assertSee('Processed Jan 4, 2024 12:00 AM')
             ->assertSee('2 ORDERS');
     }
 
@@ -181,7 +202,8 @@ class SellerOrdersTest extends TestCase
             ->andReturn([['status' => 'pending'], 'v1'], [['status' => 'accepted'], 'v2']);
         $database->shouldReceive('put')->once()->with(
             'orders/one',
-            ['status' => 'rejected'],
+            Mockery::on(static fn (array $record): bool => $record['status'] === 'rejected'
+                && is_string($record['processed_at'] ?? null)),
             'v1',
         )->andReturn(false);
         $this->app->instance(FirebaseDatabase::class, $database);
