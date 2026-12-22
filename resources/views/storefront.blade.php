@@ -7,9 +7,10 @@
     <title>GENIC — Everyday menswear</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://images.unsplash.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/storefront.css') }}">
-    <script src="{{ asset('js/storefront.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/storefront.css').'?v='.filemtime(public_path('css/storefront.css')) }}">
+    <script src="{{ asset('js/storefront.js').'?v='.filemtime(public_path('js/storefront.js')) }}" defer></script>
 </head>
 <body>
     <div class="announcement">A LITTLE LESS ORDINARY. A LOT MORE YOU. <span>✳</span> GET TO KNOW GENIC</div>
@@ -62,7 +63,10 @@
                 <span class="hero-index">01 / 03 &nbsp; — &nbsp; THE EVERYDAY EDIT</span>
             </div>
             <div class="hero-image">
-                <img src="https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=1400&q=85" alt="Man wearing a casual jacket and trousers">
+                <img src="https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=800&q=70"
+                    srcset="https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&amp;fit=crop&amp;w=800&amp;q=70 800w, https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&amp;fit=crop&amp;w=1200&amp;q=75 1200w"
+                    sizes="(max-width: 760px) 100vw, 50vw"
+                    alt="Man wearing a casual jacket and trousers" fetchpriority="high" decoding="async">
                 <div class="image-stamp"><span>MADE FOR</span><strong>living.</strong><span>THE GENIC WAY ↗</span></div>
                 <span class="image-caption">A GOOD DAY STARTS HERE. &nbsp; / &nbsp; GENIC</span>
             </div>
@@ -116,7 +120,7 @@
                         <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
                             <span class="product-image">
                                 @if ($product['image_url'])
-                                    <img @if ($product['seller_item'] ?? false) class="seller-product-photo" @endif src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
+                                    <img @if ($product['seller_item'] ?? false) class="seller-product-photo" @endif src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
                                 @else
                                     <span class="product-placeholder">IMAGE COMING SOON</span>
                                 @endif
@@ -181,7 +185,7 @@
 
         <section class="story" id="about" aria-labelledby="story-title">
             <div class="story-image">
-                <img src="https://images.unsplash.com/photo-1544923246-77307dd654cb?auto=format&fit=crop&w=1200&q=85" alt="Man wearing a casual denim jacket" loading="lazy">
+                <img src="https://images.unsplash.com/photo-1544923246-77307dd654cb?auto=format&fit=crop&w=900&q=72" alt="Man wearing a casual denim jacket" loading="lazy" decoding="async">
                 <span>GOOD DAYS LOOK GOOD ON YOU. ↗</span>
             </div>
             <div class="story-copy">

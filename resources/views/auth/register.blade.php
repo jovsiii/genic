@@ -23,5 +23,5 @@
         <button class="button button-dark auth-submit" type="submit">CREATE ACCOUNT <span aria-hidden="true">↗</span></button>
     </form>
     <p class="auth-switch">Already have an account? <a href="{{ route('login') }}">Log in ↗</a></p>
-    <script src="{{ asset('js/register.js') }}" defer></script>
+    <script src="{{ asset('js/register.js').'?v='.filemtime(public_path('js/register.js')) }}" defer></script>
 @endsection

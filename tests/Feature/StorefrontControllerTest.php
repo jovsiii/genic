@@ -10,6 +10,17 @@ use Tests\TestCase;
 
 class StorefrontControllerTest extends TestCase
 {
+    public function test_storefront_reuses_the_catalog_for_repeated_visits(): void
+    {
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('categories')->once()->andReturn(ProductCatalog::CATEGORIES);
+        $catalog->shouldReceive('all')->once()->andReturn([]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->get(route('home'))->assertOk();
+        $this->get(route('home'))->assertOk();
+    }
+
     public function test_seller_does_not_see_customer_cart_controls_on_the_storefront(): void
     {
         config(['auth.providers.users.driver' => 'firebase', 'services.firebase.seller_uid' => 'owner']);

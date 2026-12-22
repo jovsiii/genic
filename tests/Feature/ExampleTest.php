@@ -40,8 +40,8 @@ class ExampleTest extends TestCase
         $response = $this->get('http://genic-nu.vercel.app/');
 
         $response->assertOk()
-            ->assertSee('href="https://genic-nu.vercel.app/css/storefront.css"', false)
-            ->assertSee('src="https://genic-nu.vercel.app/js/storefront.js"', false);
+            ->assertSee('href="https://genic-nu.vercel.app/css/storefront.css?v=', false)
+            ->assertSee('src="https://genic-nu.vercel.app/js/storefront.js?v=', false);
     }
 
     public function test_storefront_assets_use_https_for_forwarded_https_requests(): void
@@ -52,8 +52,8 @@ class ExampleTest extends TestCase
         $response = $this->withHeader('X-Forwarded-Proto', 'https')->get('http://genic-nu.vercel.app/');
 
         $response->assertOk()
-            ->assertSee('href="https://genic-nu.vercel.app/css/storefront.css"', false)
-            ->assertSee('src="https://genic-nu.vercel.app/js/storefront.js"', false)
+            ->assertSee('href="https://genic-nu.vercel.app/css/storefront.css?v=', false)
+            ->assertSee('src="https://genic-nu.vercel.app/js/storefront.js?v=', false)
             ->assertSee('href="https://genic-nu.vercel.app/login"', false)
             ->assertSee('href="https://genic-nu.vercel.app/register"', false);
     }
