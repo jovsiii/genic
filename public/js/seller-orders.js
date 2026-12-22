@@ -1,6 +1,7 @@
 const orderDesk = document.querySelector('[data-orders-revision]');
+const liveUpdateStatus = document.querySelector('#orders-live-update-status');
 
-if (orderDesk) {
+if (orderDesk && liveUpdateStatus) {
     const revisionUrl = orderDesk.dataset.ordersRevisionUrl;
     const currentRevision = orderDesk.dataset.ordersRevision;
     let checkInProgress = false;
@@ -13,7 +14,7 @@ if (orderDesk) {
         checkInProgress = true;
 
         try {
-            const response = await fetch(revisionUrl, {
+            const response = await fetch(`${revisionUrl}?_=${Date.now()}`, {
                 headers: { Accept: 'application/json' },
                 cache: 'no-store',
                 credentials: 'same-origin',
@@ -29,14 +30,26 @@ if (orderDesk) {
             }
 
             if (result.revision !== currentRevision) {
+                liveUpdateStatus.textContent = 'New order received. Updating the order desk...';
                 window.location.reload();
+
+                return;
             }
+
+            liveUpdateStatus.textContent = 'Live updates active';
         } catch (error) {
             console.error('Unable to check for new orders.', error);
+            liveUpdateStatus.textContent = 'Live updates unavailable. Retrying...';
         } finally {
             checkInProgress = false;
         }
     };
 
-    window.setInterval(checkForNewOrders, 5000);
+    checkForNewOrders();
+    window.setInterval(checkForNewOrders, 2000);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            checkForNewOrders();
+        }
+    });
 }

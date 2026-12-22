@@ -93,6 +93,8 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-section-heading h2{font-size:32px;margin-top:12px}
 .seller-section-heading h2 span{color:var(--lime)}
 .seller-order-count{font-size:10px;letter-spacing:.1em;font-weight:700;color:var(--muted);white-space:nowrap}
+.seller-order-live-meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.seller-order-live-meta [role=status]{font-size:9px;color:var(--muted)}
 .seller-order{background:#191e18;border:1px solid #343b32;padding:23px;margin-top:10px}
 .seller-order-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
 .seller-order-heading h3{margin-top:7px;font-size:17px;overflow-wrap:anywhere}

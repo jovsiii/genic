@@ -77,7 +77,10 @@
                 <section class="seller-orders" aria-labelledby="seller-orders-heading">
                     <div class="seller-section-heading">
                         <div><div class="eyebrow"><span class="dot"></span> THE ORDER DESK</div><h2 id="seller-orders-heading">Your orders<span>.</span></h2></div>
-                        <span class="seller-order-count">{{ count($pendingOrders) }} {{ count($pendingOrders) === 1 ? 'ORDER' : 'ORDERS' }}</span>
+                        <div class="seller-order-live-meta">
+                            <span class="seller-order-count">{{ count($pendingOrders) }} {{ count($pendingOrders) === 1 ? 'ORDER' : 'ORDERS' }}</span>
+                            <span id="orders-live-update-status" role="status" aria-live="polite">Live updates active</span>
+                        </div>
                     </div>
 
                     @forelse ($pendingOrders as $id => $order)

@@ -7,15 +7,15 @@ use App\ProductCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 use RuntimeException;
 
 class SellerOrderController extends Controller
 {
     public function __construct(private FirebaseDatabase $database) {}
 
-    public function index(): View
+    public function index(): Response
     {
         $orders = $this->database->get('orders') ?? [];
         if (! is_array($orders)) {
@@ -42,11 +42,11 @@ class SellerOrderController extends Controller
             static fn (array $order): bool => $order['status'] === 'pending',
         );
 
-        return view('seller.orders', [
+        return response()->view('seller.orders', [
             'orders' => $orders,
             'pendingOrders' => $pendingOrders,
             'ordersRevision' => $this->ordersRevision($orders),
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function revision(): JsonResponse
@@ -56,7 +56,8 @@ class SellerOrderController extends Controller
             throw new RuntimeException('Firebase orders data is invalid.');
         }
 
-        return response()->json(['revision' => $this->ordersRevision($orders)]);
+        return response()->json(['revision' => $this->ordersRevision($orders)])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function update(Request $request, string $order, ProductCatalog $catalog): RedirectResponse

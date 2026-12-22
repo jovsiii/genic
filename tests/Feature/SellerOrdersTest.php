@@ -60,6 +60,8 @@ class SellerOrdersTest extends TestCase
 
         $this->get('/seller/orders')->assertOk()
             ->assertSee('No orders yet.')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('Live updates active')
             ->assertDontSee('seller-pending-orders-notice', false);
         $this->get('/seller/orders')->assertOk()->assertSee('Shirt')->assertSee('&lt;script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('ACCEPT')->assertSee('REJECT')
@@ -158,7 +160,10 @@ class SellerOrdersTest extends TestCase
         );
         $this->app->instance(FirebaseDatabase::class, $database);
 
-        $initialRevision = $this->get('/seller/orders/revision')->assertOk()->json('revision');
+        $initialRevision = $this->get('/seller/orders/revision')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->json('revision');
         $updatedRevision = $this->get('/seller/orders/revision')->assertOk()->json('revision');
 
         $this->assertIsString($initialRevision);
