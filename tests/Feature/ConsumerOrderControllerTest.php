@@ -224,8 +224,22 @@ class ConsumerOrderControllerTest extends TestCase
             'total_cents' => 9198,
             'currency' => 'PHP',
             'status' => 'pending',
+            'payment_method' => 'gcash',
             'payment_status' => 'unpaid',
         ], array_diff_key($savedOrder, ['created_at' => true]));
+    }
+
+    public function test_checkout_explains_the_private_manual_gcash_payment_process(): void
+    {
+        $this->withSession(['cart' => ['item1' => 1]]);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->once()->andReturn(['item1' => $this->product()]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->get(route('checkout'))->assertOk()
+            ->assertSee('GCash transfer')
+            ->assertSee('send payment details privately')
+            ->assertSee('wait for confirmation before paying');
     }
 
     public function test_checkout_refuses_a_cart_quantity_that_exceeds_stock_for_its_size(): void

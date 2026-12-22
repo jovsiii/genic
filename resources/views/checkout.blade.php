@@ -18,7 +18,7 @@
     <main class="checkout-page">
         <div class="eyebrow"><span class="dot"></span> ALMOST YOURS</div>
         <h1>Checkout<span>.</span></h1>
-        <p class="checkout-intro">Share your contact and delivery details. The seller will review your order and contact you to arrange payment and delivery.</p>
+        <p class="checkout-intro">Share your contact and delivery details. The seller will confirm your order and contact you to arrange delivery.</p>
 
         <div class="checkout-layout">
             <section class="checkout-form-section" aria-labelledby="checkout-details-title">
@@ -62,7 +62,11 @@
                     </div>
                 @endforeach
                 <div class="cart-summary-row checkout-total"><span>Total</span><strong>₱{{ number_format($total_cents / 100, 2) }}</strong></div>
-                <p class="cart-summary-note">No online payment is collected at this step. The seller will contact you about payment and delivery.</p>
+                <div class="checkout-payment-note">
+                    <span class="seller-field-label">PAYMENT METHOD</span>
+                    <strong>GCash transfer</strong>
+                    <p>Payment is arranged manually. The seller will confirm availability and send payment details privately. Please wait for confirmation before paying.</p>
+                </div>
                 <a class="checkout-back-link" href="{{ route('cart') }}">← EDIT CART</a>
             </aside>
         </div>

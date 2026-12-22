@@ -19,10 +19,11 @@
         <div class="order-complete-mark" aria-hidden="true">✳</div>
         <div class="eyebrow"><span class="dot"></span> ORDER RECEIVED</div>
         <h1>Thanks, {{ $order['customer_name'] }}<span>.</span></h1>
-        <p>Your order request has been sent to GENIC. The seller will contact you to confirm your items and arrange payment and delivery.</p>
+        <p>Your order request has been sent to GENIC. The seller will confirm availability and contact you privately with GCash payment details and delivery arrangements. Please wait for their confirmation before paying.</p>
         <div class="order-complete-summary">
             <div><span class="seller-field-label">ORDER REFERENCE</span><strong>{{ $orderId }}</strong></div>
             <div><span class="seller-field-label">ORDER TOTAL</span><strong>₱{{ number_format(($order['total_cents'] ?? 0) / 100, 2) }}</strong></div>
+            <div><span class="seller-field-label">PAYMENT METHOD</span><strong>GCash transfer (manual)</strong></div>
             <div><span class="seller-field-label">ITEMS</span>
                 <ul>
                     @foreach ($order['items'] as $item)

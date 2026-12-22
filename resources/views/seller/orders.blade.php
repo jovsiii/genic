@@ -117,6 +117,9 @@
                                     @if (is_int($order['total_cents'] ?? null))
                                         <p><strong>Total: ₱{{ number_format($order['total_cents'] / 100, 2) }}</strong></p>
                                     @endif
+                                    @if (is_string($order['payment_method'] ?? null))
+                                        <p>Payment method: {{ $order['payment_method'] === 'gcash' ? 'GCash' : ucfirst($order['payment_method']) }}</p>
+                                    @endif
                                     @if (is_string($order['payment_status'] ?? null))
                                         <p>Payment: {{ ucfirst($order['payment_status']) }}</p>
                                     @endif

@@ -157,6 +157,7 @@ class ConsumerOrderController extends Controller
             'total_cents' => $cart['total_cents'],
             'currency' => 'PHP',
             'status' => 'pending',
+            'payment_method' => 'gcash',
             'payment_status' => 'unpaid',
             'created_at' => now()->toIso8601String(),
         ];

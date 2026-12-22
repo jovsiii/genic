@@ -53,6 +53,7 @@ class SellerOrdersTest extends TestCase
                 'status' => 'pending',
                 'items' => [['name' => 'Shirt', 'quantity' => 2, 'unit_price_cents' => 4599]],
                 'total_cents' => 9198,
+                'payment_method' => 'gcash',
                 'payment_status' => 'unpaid',
             ],
         ]);
@@ -68,6 +69,7 @@ class SellerOrdersTest extends TestCase
             ->assertSee('alex@example.com')->assertSee('09171234567')
             ->assertSee('123 Example Street, Quezon City')
             ->assertSee('₱45.99')->assertSee('₱91.98')->assertSee('Payment: Unpaid')
+            ->assertSee('Payment method: GCash')
             ->assertSee('You have 1 order waiting for your response.')
             ->assertSee('View storefront')
             ->assertDontSee('Cart (0)')
