@@ -53,6 +53,7 @@ class SellerItemController extends Controller
             'new_category' => ['exclude_unless:category,'.ProductCatalog::NEW_CATEGORY_OPTION, 'required', 'string', 'max:50'],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'stock_quantity' => ['sometimes', 'integer', 'min:0', 'max:999999'],
             'image_url' => ['prohibited'],
             'images' => ['nullable', 'array'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -69,6 +70,7 @@ class SellerItemController extends Controller
 
         unset($product['new_category']);
         $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
+        $product['stock_quantity'] = (int) ($product['stock_quantity'] ?? 0);
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
         unset($product['price']);
         $images = $product['images'] ?? [];
@@ -105,6 +107,7 @@ class SellerItemController extends Controller
             'category' => ['required', 'string', Rule::in(array_keys($categories))],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'stock_quantity' => ['sometimes', 'integer', 'min:0', 'max:999999'],
             'image_url' => ['prohibited'],
             'image_urls' => ['prohibited'],
             'images' => ['prohibited'],
@@ -112,6 +115,9 @@ class SellerItemController extends Controller
         ]);
 
         $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
+        if (array_key_exists('stock_quantity', $product)) {
+            $product['stock_quantity'] = (int) $product['stock_quantity'];
+        }
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
         unset($product['price']);
 

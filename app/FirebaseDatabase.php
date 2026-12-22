@@ -28,9 +28,27 @@ class FirebaseDatabase
         return [json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR), $etag];
     }
 
+    /** @return array{0: mixed, 1: string} */
+    public function getRootWithEtag(): array
+    {
+        $response = $this->request('GET', '', headers: ['X-Firebase-ETag' => 'true'], allowRoot: true);
+        $etag = $response->header('ETag');
+
+        if (! is_string($etag) || $etag === '') {
+            throw new RuntimeException('Firebase database response did not contain an ETag.');
+        }
+
+        return [json_decode($response->body(), true, flags: JSON_THROW_ON_ERROR), $etag];
+    }
+
     public function put(string $path, mixed $value, ?string $etag = null): bool
     {
         return $this->request('PUT', $path, $value, $etag === null ? [] : ['if-match' => $etag])->status() !== 412;
+    }
+
+    public function putRoot(mixed $value, string $etag): bool
+    {
+        return $this->request('PUT', '', $value, ['if-match' => $etag], allowRoot: true)->status() !== 412;
     }
 
     public function delete(string $path): void
@@ -38,11 +56,11 @@ class FirebaseDatabase
         $this->request('DELETE', $path);
     }
 
-    private function request(string $method, string $path, mixed $value = null, array $headers = []): Response
+    private function request(string $method, string $path, mixed $value = null, array $headers = [], bool $allowRoot = false): Response
     {
         $url = config('services.firebase.database_url');
         if (! is_string($url) || ! preg_match('#^https://[a-z0-9-]+(?:\.firebaseio\.com|\.[a-z0-9-]+\.firebasedatabase\.app)/?$#', $url)
-            || ! preg_match('#^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*$#', $path)) {
+            || ($allowRoot ? $path !== '' : ! preg_match('#^[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*$#', $path))) {
             throw new RuntimeException('Firebase database configuration or path is invalid.');
         }
 

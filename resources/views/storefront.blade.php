@@ -101,6 +101,7 @@
                         data-product-description="{{ $product['description'] }}"
                         data-product-price="{{ $product['price_label'] ?? '' }}"
                         data-product-id="{{ $product['id'] ?? '' }}"
+                        data-product-stock="{{ $product['stock_quantity'] ?? 0 }}"
                         data-product-images="{{ $galleryJson }}"
                         data-product-sizes="{{ $sizesJson }}">
                         <button class="product-trigger product-image-trigger" type="button" aria-haspopup="dialog">
@@ -111,6 +112,9 @@
                                     <span class="product-placeholder">IMAGE COMING SOON</span>
                                 @endif
                                 <span class="product-tag">{{ $product['label'] }}</span>
+                                @if (($product['stock_quantity'] ?? 0) < 1)
+                                    <span class="product-stock-tag">SOLD</span>
+                                @endif
                             </span>
                         </button>
                         <div class="product-details">
@@ -141,6 +145,7 @@
                         <span class="product-dialog-category" id="product-dialog-category"></span>
                         <h2 id="product-dialog-title"></h2>
                         <p class="product-dialog-price" id="product-dialog-price" hidden></p>
+                        <p class="product-dialog-stock-status" id="product-dialog-stock-status" hidden>SOLD</p>
                         <p id="product-dialog-description"></p>
                         @cannot('manage-seller-orders')
                             <form method="POST" action="{{ route('cart.items.store') }}" class="product-dialog-add-form" id="product-dialog-add-form" hidden>

@@ -8,6 +8,7 @@ const productDialogCategory = document.querySelector('#product-dialog-category')
 const productDialogTitle = document.querySelector('#product-dialog-title');
 const productDialogPrice = document.querySelector('#product-dialog-price');
 const productDialogDescription = document.querySelector('#product-dialog-description');
+const productDialogStockStatus = document.querySelector('#product-dialog-stock-status');
 const productDialogAddForm = document.querySelector('#product-dialog-add-form');
 const productDialogProductId = document.querySelector('#product-dialog-product-id');
 const productDialogSizeField = document.querySelector('#product-dialog-size-field');
@@ -27,6 +28,7 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
     button.addEventListener('click', () => {
         const product = button.closest('.product-card');
         const { productName, productCategory, productDescription, productPrice, productId } = product.dataset;
+        const stockQuantity = Number(product.dataset.productStock || 0);
         const productImages = JSON.parse(product.dataset.productImages || '[]');
         const productSizes = JSON.parse(product.dataset.productSizes || '[]');
 
@@ -43,8 +45,10 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
         productDialogPrice.textContent = productPrice;
         productDialogPrice.hidden = productPrice === '';
         productDialogDescription.textContent = productDescription;
+        const soldOut = !Number.isInteger(stockQuantity) || stockQuantity < 1;
+        productDialogStockStatus.hidden = !soldOut;
         if (productDialogAddForm) {
-            productDialogAddForm.hidden = productId === '' || productPrice === '';
+            productDialogAddForm.hidden = productId === '' || productPrice === '' || soldOut;
             productDialogProductId.value = productId;
             productDialogSize.replaceChildren();
             productDialogSizeField.hidden = productSizes.length === 0;

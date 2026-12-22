@@ -59,6 +59,45 @@ class ConsumerOrderControllerTest extends TestCase
         ])->assertSessionHasErrors('product_id');
     }
 
+    public function test_customer_cannot_add_a_sold_out_item(): void
+    {
+        $product = $this->product();
+        $product['stock_quantity'] = 0;
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->once()->andReturn(['item1' => $product]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+        ])->assertSessionHasErrors([
+            'product_id' => 'This item is sold out.',
+        ])->assertSessionMissing('cart');
+    }
+
+    public function test_customer_cannot_exceed_stock_across_sizes(): void
+    {
+        $product = $this->product();
+        $product['sizes'] = ['S', 'M'];
+        $product['stock_quantity'] = 2;
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->twice()->andReturn(['item1' => $product]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 2,
+            'size' => 'S',
+        ])->assertRedirect(route('cart'));
+        $this->post(route('cart.items.store'), [
+            'product_id' => 'item1',
+            'quantity' => 1,
+            'size' => 'M',
+        ])->assertSessionHasErrors([
+            'quantity' => 'The requested quantity exceeds the available stock.',
+        ])->assertSessionHas('cart', ['item1--s' => 2]);
+    }
+
     public function test_customer_must_choose_a_size_the_item_has_available(): void
     {
         $product = $this->product();
@@ -156,6 +195,28 @@ class ConsumerOrderControllerTest extends TestCase
         ], array_diff_key($savedOrder, ['created_at' => true]));
     }
 
+    public function test_checkout_refuses_a_cart_quantity_that_exceeds_current_stock(): void
+    {
+        $this->withSession(['cart' => ['item1' => 3]]);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('all')->once()->andReturn([
+            'item1' => [...$this->product(), 'stock_quantity' => 2],
+        ]);
+        $this->app->instance(ProductCatalog::class, $catalog);
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('checkout.store'), [
+            'customer_name' => 'Alex Customer',
+            'customer_email' => 'alex@example.com',
+            'customer_phone' => '09171234567',
+            'delivery_address' => '123 Example Street, Quezon City',
+        ])->assertRedirect(route('cart'))
+            ->assertSessionHas('error', 'One or more items no longer have enough stock. Update your cart before checking out.')
+            ->assertSessionHas('cart', ['item1' => 3]);
+    }
+
     public function test_checkout_requires_customer_contact_and_delivery_details(): void
     {
         $this->withSession(['cart' => ['item1' => 1]]);
@@ -190,7 +251,7 @@ class ConsumerOrderControllerTest extends TestCase
     }
 
     /**
-     * @return array{name: string, category: string, description: string, price_cents: int, image_url: string, image_urls: list<string>, sizes: list<string>}
+     * @return array{name: string, category: string, description: string, price_cents: int, image_url: string, image_urls: list<string>, sizes: list<string>, stock_quantity: int}
      */
     private function product(): array
     {
@@ -202,6 +263,7 @@ class ConsumerOrderControllerTest extends TestCase
             'image_url' => 'https://images.example.com/jacket.jpg',
             'image_urls' => ['https://images.example.com/jacket.jpg'],
             'sizes' => [],
+            'stock_quantity' => 5,
         ];
     }
 }

@@ -92,6 +92,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
             'price' => '29.95',
+            'stock_quantity' => '7',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -101,6 +102,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'The New Tee',
             'category' => 'tshirts',
             'description' => 'An easy everyday layer.',
+            'stock_quantity' => 7,
             'sizes' => [],
             'price_cents' => 2995,
             'image_urls' => [],
@@ -142,6 +144,23 @@ class SellerItemControllerTest extends TestCase
         ]);
     }
 
+    public function test_item_creation_rejects_negative_stock(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post(route('seller.items.store'), [
+            'name' => 'The New Tee',
+            'category' => 'tshirts',
+            'description' => 'An easy everyday layer.',
+            'price' => '29.95',
+            'stock_quantity' => -1,
+        ])->assertSessionHasErrors('stock_quantity');
+    }
+
     public function test_owner_can_save_available_sizes_for_a_storefront_item(): void
     {
         $this->asOwner();
@@ -162,6 +181,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'tshirts',
             'description' => 'An everyday tee in selected sizes.',
             'price' => '29.95',
+            'stock_quantity' => '5',
             'sizes' => ['S', 'M', 'L'],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
@@ -256,6 +276,7 @@ class SellerItemControllerTest extends TestCase
             'new_category' => 'Hoodies <script>alert(1)</script>',
             'description' => 'A soft weekend layer.',
             'price' => '54.00',
+            'stock_quantity' => '4',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -300,6 +321,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'jackets',
             'description' => 'A refreshed description.',
             'price' => '125.50',
+            'stock_quantity' => '8',
             'sizes' => ['L', 'XL'],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item updated.');
@@ -309,6 +331,7 @@ class SellerItemControllerTest extends TestCase
             'name' => 'Updated Jacket',
             'description' => 'A refreshed description.',
             'price_cents' => 12550,
+            'stock_quantity' => 8,
             'sizes' => ['L', 'XL'],
         ], $savedProduct);
     }
@@ -379,6 +402,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'hoodies',
             'description' => 'Another soft layer.',
             'price' => '39.50',
+            'stock_quantity' => '3',
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -446,6 +470,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'tshirts',
             'description' => 'A new tee.',
             'price' => '29.95',
+            'stock_quantity' => '9',
             'images' => [$image],
         ])->assertRedirect(route('seller.items.index'))->assertSessionHas('success');
 
@@ -498,6 +523,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'jackets',
             'description' => 'A jacket with photos of both sides.',
             'price' => '89.00',
+            'stock_quantity' => '2',
             'images' => [
                 UploadedFile::fake()->createWithContent('front.png', 'front image data'),
                 UploadedFile::fake()->createWithContent('back.png', 'back image data'),

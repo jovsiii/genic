@@ -49,6 +49,9 @@
                                     <p class="cart-item-size">Size: {{ $item['size'] }}</p>
                                 @endif
                                 <p class="cart-item-unit">₱{{ number_format($item['unit_price_cents'] / 100, 2) }} each</p>
+                                @if ($item['stock_issue'])
+                                    <p class="cart-stock-warning" role="alert">Only {{ $item['stock_quantity'] }} in stock. Reduce the quantity or remove this item.</p>
+                                @endif
                                 <div class="cart-item-actions">
                                     <form method="POST" action="{{ route('cart.items.update', $item['cart_key']) }}" class="cart-quantity-form">
                                         @csrf
@@ -73,7 +76,11 @@
                     <div class="eyebrow"><span class="dot"></span> ORDER SUMMARY</div>
                     <div class="cart-summary-row"><span>Subtotal</span><strong>₱{{ number_format($total_cents / 100, 2) }}</strong></div>
                     <p class="cart-summary-note">Delivery and payment will be coordinated with the seller after you submit your order.</p>
-                    <a class="button button-dark cart-checkout-button" href="{{ route('checkout') }}">CONTINUE TO CHECKOUT <span aria-hidden="true">↗</span></a>
+                    @if (collect($items)->contains(fn ($item) => $item['stock_issue']))
+                        <span class="button button-dark cart-checkout-button cart-checkout-disabled" aria-disabled="true">UPDATE STOCK QUANTITIES TO CONTINUE</span>
+                    @else
+                        <a class="button button-dark cart-checkout-button" href="{{ route('checkout') }}">CONTINUE TO CHECKOUT <span aria-hidden="true">↗</span></a>
+                    @endif
                 </aside>
             </div>
         @else

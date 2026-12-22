@@ -30,6 +30,7 @@ class StorefrontControllerTest extends TestCase
                 'image_url' => null,
                 'image_urls' => [],
                 'sizes' => ['M'],
+                'stock_quantity' => 1,
             ],
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
@@ -79,6 +80,7 @@ class StorefrontControllerTest extends TestCase
                     'https://images.example.com/back.jpg',
                 ],
                 'sizes' => ['S', 'M'],
+                'stock_quantity' => 6,
             ],
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
@@ -92,6 +94,7 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('data-product-description="Ready for the weekend."', false)
             ->assertSee('data-product-price="₱45.99"', false)
             ->assertSee('data-product-id="item1"', false)
+            ->assertSee('data-product-stock="6"', false)
             ->assertSee('data-product-sizes="[&quot;S&quot;,&quot;M&quot;]"', false)
             ->assertSee('ADD TO CART')
             ->assertSee('name="size"', false)
@@ -108,5 +111,25 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('id="product-details-dialog"', false)
             ->assertDontSee('The Everyday Hoodie')
             ->assertSee('JACKETS');
+    }
+
+    public function test_products_with_no_legacy_stock_display_as_sold_out(): void
+    {
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn([
+            'item1' => [
+                'name' => 'The Older Tee',
+                'category' => 'tshirts',
+                'description' => 'An older catalog item.',
+                'price_cents' => 2995,
+                'image_url' => null,
+            ],
+        ]);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('data-product-stock="0"', false)
+            ->assertSee('class="product-stock-tag">SOLD</span>', false);
     }
 }

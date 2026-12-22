@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\FirebaseDatabase;
+use App\ProductCatalog;
 use Illuminate\Auth\GenericUser;
 use Mockery;
 use Tests\TestCase;
@@ -15,6 +16,7 @@ class SellerOrdersTest extends TestCase
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldNotReceive('get');
         $database->shouldNotReceive('getWithEtag');
+        $database->shouldNotReceive('getRootWithEtag');
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->get('/seller/orders')->assertRedirect('/login');
@@ -72,15 +74,51 @@ class SellerOrdersTest extends TestCase
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
-        $database->shouldReceive('getWithEtag')->once()->with('orders/one')->andReturn([['status' => 'pending'], 'v1']);
-        $database->shouldReceive('put')->once()->with('orders/one', ['status' => 'accepted'], 'v1')->andReturn(true);
+        $items = [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]];
+        $root = [
+            'orders' => ['one' => ['status' => 'pending', 'items' => $items]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 5]],
+            'categories' => [],
+        ];
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
+        $database->shouldReceive('putRoot')->once()->with([
+            'orders' => ['one' => ['status' => 'accepted', 'items' => $items]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]],
+            'categories' => [],
+        ], 'root-v1')->andReturn(true);
         $database->shouldReceive('getWithEtag')->once()->with('orders/two')->andReturn([['status' => 'pending'], 'v2']);
         $database->shouldReceive('put')->once()->with('orders/two', ['status' => 'rejected'], 'v2')->andReturn(true);
         $this->app->instance(FirebaseDatabase::class, $database);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('deductStockForOrder')->once()->with($root['products'], $items)
+            ->andReturn(['item1' => ['name' => 'Shirt', 'stock_quantity' => 3]]);
+        $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->post('/seller/orders/one', ['status' => 'accepted'])->assertRedirect('/seller/orders');
         $this->post('/seller/orders/two', ['status' => 'rejected'])->assertRedirect('/seller/orders');
         $this->post('/seller/orders/two', ['status' => 'pending'])->assertSessionHasErrors('status');
+    }
+
+    public function test_order_cannot_be_accepted_when_stock_is_insufficient(): void
+    {
+        $this->asOwner();
+        $items = [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $root = [
+            'orders' => ['one' => ['status' => 'pending', 'items' => $items]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 1]],
+        ];
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([$root, 'root-v1']);
+        $database->shouldNotReceive('putRoot');
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('deductStockForOrder')->once()->with($root['products'], $items)
+            ->andReturn('Not enough stock remains for Shirt.');
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post('/seller/orders/one', ['status' => 'accepted'])
+            ->assertRedirect('/seller/orders')
+            ->assertSessionHas('error', 'Cannot accept this order. Not enough stock remains for Shirt. Update stock or reject the order.');
     }
 
     public function test_dashboard_summarizes_orders_by_status(): void
@@ -105,19 +143,53 @@ class SellerOrdersTest extends TestCase
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('getWithEtag')->twice()->with('orders/one')
             ->andReturn([['status' => 'pending'], 'v1'], [['status' => 'accepted'], 'v2']);
-        $database->shouldReceive('put')->once()->with('orders/one', ['status' => 'rejected'], 'v1')->andReturn(false);
+        $database->shouldReceive('put')->once()->with(
+            'orders/one',
+            ['status' => 'rejected'],
+            'v1',
+        )->andReturn(false);
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->post('/seller/orders/one', ['status' => 'rejected'])
             ->assertRedirect('/seller/orders')->assertSessionHas('error', 'This order has already been processed.');
     }
 
+    public function test_a_concurrent_stock_change_blocks_an_order_acceptance(): void
+    {
+        $this->asOwner();
+        $items = [['id' => 'item1', 'name' => 'Shirt', 'quantity' => 2]];
+        $firstRoot = [
+            'orders' => ['one' => ['status' => 'pending', 'items' => $items]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 2]],
+        ];
+        $secondRoot = [
+            'orders' => ['one' => ['status' => 'pending', 'items' => $items]],
+            'products' => ['item1' => ['name' => 'Shirt', 'stock_quantity' => 1]],
+        ];
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getRootWithEtag')->twice()->andReturn(
+            [$firstRoot, 'root-v1'],
+            [$secondRoot, 'root-v2'],
+        );
+        $database->shouldReceive('putRoot')->once()->andReturn(false);
+        $this->app->instance(FirebaseDatabase::class, $database);
+        $catalog = Mockery::mock(ProductCatalog::class);
+        $catalog->shouldReceive('deductStockForOrder')->twice()
+            ->andReturn(['item1' => ['name' => 'Shirt', 'stock_quantity' => 0]], 'Not enough stock remains for Shirt.');
+        $this->app->instance(ProductCatalog::class, $catalog);
+
+        $this->post('/seller/orders/one', ['status' => 'accepted'])
+            ->assertRedirect('/seller/orders')
+            ->assertSessionHas('error', 'Cannot accept this order. Not enough stock remains for Shirt. Update stock or reject the order.');
+    }
+
     public function test_unknown_order_cannot_be_updated(): void
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
-        $database->shouldReceive('getWithEtag')->once()->with('orders/missing')->andReturn([null, 'v1']);
+        $database->shouldReceive('getRootWithEtag')->once()->andReturn([['orders' => []], 'v1']);
         $database->shouldNotReceive('put');
+        $database->shouldNotReceive('putRoot');
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->post('/seller/orders/missing', ['status' => 'accepted'])->assertNotFound();

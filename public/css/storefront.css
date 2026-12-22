@@ -139,6 +139,7 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-item-cancel{align-self:center;color:#c3cabc;font-size:10px;font-weight:700;letter-spacing:.08em}
 .seller-product-price{color:var(--lime)!important;font-size:14px!important;font-weight:700}
 .seller-product-price-missing{color:var(--muted)!important;font-size:9px!important;letter-spacing:.08em}
+.seller-product-stock{color:#d0d6ca!important;font-size:11px!important;font-weight:700}
 .seller-product-edit{display:inline-block;margin-top:12px;color:var(--lime);font-size:9px;font-weight:700;letter-spacing:.1em}
 .seller-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .seller-product-card{min-width:0;background:#191e18;border:1px solid #343b32}
@@ -158,6 +159,9 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-notice{margin-top:25px;padding:14px;font-size:13px;border:1px solid}
 .seller-notice-success{border-color:#729b69;color:#c4e7b8}
 .seller-notice-error{border-color:#a56c6c;color:#f0bbbb}
+.product-dialog-stock-status,.cart-stock-warning{color:#f0bbbb!important;font-size:12px!important;font-weight:700}
+.product-dialog-stock-status[hidden]{display:none}
+.cart-checkout-disabled{display:block;cursor:not-allowed;opacity:.5;text-align:center;line-height:1.4;padding-top:15px;padding-bottom:15px}
 .seller-pending-orders-notice{display:flex;align-items:center;gap:14px;margin-top:25px;padding:16px 18px;border:1px solid #697b43;background:#22291c;color:#e5edcf}
 .seller-pending-orders-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:var(--lime);color:#171b14;font-weight:800}
 .seller-pending-orders-notice p{flex:1;margin:0;font-size:13px}
@@ -201,6 +205,7 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .product-image img{height:100%;object-fit:cover;object-position:center;transition:transform .4s}
 .product-card:hover img:not(.seller-product-photo){transform:scale(1.035)}
 .product-tag{position:absolute;top:15px;left:15px;background:#000;padding:9px 10px;font-size:8px;font-weight:700;letter-spacing:.07em}
+.product-stock-tag{position:absolute;top:15px;right:15px;background:#a56c6c;color:#fff;padding:9px 10px;font-size:8px;font-weight:700;letter-spacing:.07em}
 .product-details{display:flex;justify-content:space-between;padding-top:15px}
 .product-details h3{font-size:14px;font-weight:700}
 .product-details p{font-size:12px;color:var(--muted);margin-top:6px}

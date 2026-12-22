@@ -99,7 +99,7 @@ class ProductCatalog
     }
 
     /**
-     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>}>
+     * @return array<string, array{name: string, category: string, description: string, price_cents: ?int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int}>
      */
     public function all(): array
     {
@@ -120,6 +120,11 @@ class ProductCatalog
                 || (($product['price_cents'] ?? null) !== null && $product['price_cents'] < 1)
                 || ! (is_string($product['image_url'] ?? null) || ($product['image_url'] ?? null) === null)) {
                 throw new RuntimeException('Firebase product data is invalid.');
+            }
+
+            $stockQuantity = $product['stock_quantity'] ?? 0;
+            if (! is_int($stockQuantity) || $stockQuantity < 0) {
+                throw new RuntimeException('Firebase product stock data is invalid.');
             }
 
             if (array_key_exists('image_urls', $product)) {
@@ -156,13 +161,14 @@ class ProductCatalog
             $products[$id]['image_url'] = $imageUrls[0] ?? null;
             $products[$id]['price_cents'] = $product['price_cents'] ?? null;
             $products[$id]['sizes'] = $sizes;
+            $products[$id]['stock_quantity'] = $stockQuantity;
         }
 
         return $products;
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>, sizes: list<string>}  $product
+     * @param  array{name: string, category: string, description: string, price_cents: int, image_url: ?string, image_urls: list<string>, sizes: list<string>, stock_quantity: int}  $product
      */
     public function create(array $product): string
     {
@@ -175,7 +181,7 @@ class ProductCatalog
     }
 
     /**
-     * @param  array{name: string, category: string, description: string, price_cents: int, sizes: list<string>}  $details
+     * @param  array{name: string, category: string, description: string, price_cents: int, sizes: list<string>, stock_quantity?: int}  $details
      */
     public function update(string $id, array $details): bool
     {
@@ -193,5 +199,65 @@ class ProductCatalog
         }
 
         return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $products
+     * @param  list<array<string, mixed>>  $items
+     * @return array<string, mixed>|string
+     */
+    public function deductStockForOrder(array $products, array $items): array|string
+    {
+        $requirements = $this->orderStockRequirements($items);
+        if ($requirements === null) {
+            return 'This order contains an item without a product reference and cannot be accepted.';
+        }
+
+        foreach ($requirements as $id => $requirement) {
+            $product = $products[$id] ?? null;
+            if (! is_array($product)) {
+                return $requirement['name'].' is no longer in the catalog.';
+            }
+
+            $stockQuantity = $product['stock_quantity'] ?? 0;
+            if (! is_int($stockQuantity) || $stockQuantity < 0) {
+                throw new RuntimeException('Firebase product stock data is invalid.');
+            }
+
+            if ($stockQuantity < $requirement['quantity']) {
+                return 'Not enough stock remains for '.$requirement['name'].'.';
+            }
+        }
+
+        foreach ($requirements as $id => $requirement) {
+            $products[$id]['stock_quantity'] = ($products[$id]['stock_quantity'] ?? 0) - $requirement['quantity'];
+        }
+
+        return $products;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return array<string, array{quantity: int, name: string}>|null
+     */
+    private function orderStockRequirements(array $items): ?array
+    {
+        $requirements = [];
+        foreach ($items as $item) {
+            if (! is_array($item) || ! is_string($item['name'] ?? null)
+                || ! is_int($item['quantity'] ?? null) || $item['quantity'] < 1) {
+                throw new RuntimeException('Firebase order item data is invalid.');
+            }
+
+            $id = $item['id'] ?? null;
+            if (! is_string($id) || ! preg_match('/^[A-Za-z0-9_-]+$/', $id)) {
+                return null;
+            }
+
+            $requirements[$id] ??= ['quantity' => 0, 'name' => $item['name']];
+            $requirements[$id]['quantity'] += $item['quantity'];
+        }
+
+        return $requirements;
     }
 }
