@@ -355,7 +355,7 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .order-complete-summary>div{display:grid;gap:8px}
 .order-complete-summary strong,.order-complete-summary li{font-size:13px;overflow-wrap:anywhere}
 .order-complete-summary ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.payment-page{width:min(1040px,90%);display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:52px 0 84px}
+.payment-page{width:min(1040px,90%);margin:0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:20px;padding:52px 0 84px}
 .payment-page-header{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%}
 .payment-page-header .dot{background:var(--lime)}
 .payment-page-meta{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
