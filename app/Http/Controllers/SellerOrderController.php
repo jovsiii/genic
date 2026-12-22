@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\FirebaseDatabase;
 use App\ProductCatalog;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -44,7 +45,18 @@ class SellerOrderController extends Controller
         return view('seller.orders', [
             'orders' => $orders,
             'pendingOrders' => $pendingOrders,
+            'ordersRevision' => $this->ordersRevision($orders),
         ]);
+    }
+
+    public function revision(): JsonResponse
+    {
+        $orders = $this->database->get('orders') ?? [];
+        if (! is_array($orders)) {
+            throw new RuntimeException('Firebase orders data is invalid.');
+        }
+
+        return response()->json(['revision' => $this->ordersRevision($orders)]);
     }
 
     public function update(Request $request, string $order, ProductCatalog $catalog): RedirectResponse
@@ -118,5 +130,16 @@ class SellerOrderController extends Controller
         }
 
         throw new RuntimeException('Could not accept order after concurrent changes. Reload and try again.');
+    }
+
+    /**
+     * @param  array<string|int, mixed>  $orders
+     */
+    private function ordersRevision(array $orders): string
+    {
+        $orderIds = array_map('strval', array_keys($orders));
+        sort($orderIds, SORT_STRING);
+
+        return hash('sha256', json_encode($orderIds, JSON_THROW_ON_ERROR));
     }
 }

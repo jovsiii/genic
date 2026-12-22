@@ -20,7 +20,9 @@ class SellerOrdersTest extends TestCase
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->get('/seller/orders')->assertRedirect('/login');
+        $this->get('/seller/orders/revision')->assertRedirect('/login');
         $this->actingAs($this->user('customer'))->get('/seller/orders')->assertForbidden();
+        $this->get('/seller/orders/revision')->assertForbidden();
         $this->post('/seller/orders/order1', ['status' => 'accepted'])->assertForbidden();
     }
 
@@ -141,6 +143,27 @@ class SellerOrdersTest extends TestCase
             ->assertDontSee('/seller/orders/three', false)
             ->assertDontSee('/seller/orders/four', false)
             ->assertSee('2 ORDERS');
+    }
+
+    public function test_order_revision_changes_when_a_customer_order_arrives(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->twice()->with('orders')->andReturn(
+            ['order1' => ['status' => 'pending']],
+            [
+                'order1' => ['status' => 'pending'],
+                'order2' => ['status' => 'pending'],
+            ],
+        );
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $initialRevision = $this->get('/seller/orders/revision')->assertOk()->json('revision');
+        $updatedRevision = $this->get('/seller/orders/revision')->assertOk()->json('revision');
+
+        $this->assertIsString($initialRevision);
+        $this->assertIsString($updatedRevision);
+        $this->assertNotSame($initialRevision, $updatedRevision);
     }
 
     public function test_conflicting_order_decisions_do_not_overwrite_the_first_decision(): void

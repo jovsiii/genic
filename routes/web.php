@@ -39,6 +39,7 @@ Route::middleware(['auth', 'can:manage-seller-orders'])->prefix('seller')->name(
     Route::put('/items/{item}', [SellerItemController::class, 'update'])
         ->where('item', '[A-Za-z0-9_-]+')->name('items.update');
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/revision', [SellerOrderController::class, 'revision'])->name('orders.revision');
     Route::post('/orders/{order}', [SellerOrderController::class, 'update'])
         ->where('order', '[A-Za-z0-9_-]+')->name('orders.update');
 });

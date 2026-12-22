@@ -12,8 +12,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/storefront.css') }}">
+    <script src="{{ asset('js/seller-orders.js') }}" defer></script>
 </head>
-<body class="seller-dashboard">
+<body class="seller-dashboard" data-orders-revision="{{ $ordersRevision }}" data-orders-revision-url="{{ route('seller.orders.revision') }}">
     <div class="seller-shell">
         <aside class="seller-sidebar">
             <a class="wordmark" href="{{ route('home') }}" aria-label="GENIC home">genic<span>®</span></a>
