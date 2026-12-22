@@ -70,12 +70,12 @@
                 <section class="seller-stats" aria-label="Order summary">
                     <div class="seller-stat seller-stat-featured"><span>Total orders</span><strong>{{ count($orders) }}</strong><small>ALL ORDERS</small></div>
                     <div class="seller-stat"><span>Pending</span><strong>{{ $statusCounts->get('pending', 0) }}</strong><small>AWAITING RESPONSE</small></div>
-                    <a class="seller-stat seller-stat-link" href="#accepted-history" aria-label="View accepted order history, {{ count($acceptedOrders) }} {{ count($acceptedOrders) === 1 ? 'order' : 'orders' }}">
+                    <button class="seller-stat seller-stat-link" type="button" aria-haspopup="dialog" aria-controls="accepted-history-dialog" data-order-history-dialog="accepted-history-dialog" aria-label="View accepted order history, {{ count($acceptedOrders) }} {{ count($acceptedOrders) === 1 ? 'order' : 'orders' }}">
                         <span>Accepted</span><strong>{{ $statusCounts->get('accepted', 0) }}</strong><small>CONFIRMED</small>
-                    </a>
-                    <a class="seller-stat seller-stat-link" href="#rejected-history" aria-label="View rejected order history, {{ count($rejectedOrders) }} {{ count($rejectedOrders) === 1 ? 'order' : 'orders' }}">
+                    </button>
+                    <button class="seller-stat seller-stat-link" type="button" aria-haspopup="dialog" aria-controls="rejected-history-dialog" data-order-history-dialog="rejected-history-dialog" aria-label="View rejected order history, {{ count($rejectedOrders) }} {{ count($rejectedOrders) === 1 ? 'order' : 'orders' }}">
                         <span>Rejected</span><strong>{{ $statusCounts->get('rejected', 0) }}</strong><small>NOT ACCEPTED</small>
-                    </a>
+                    </button>
                 </section>
 
                 <section class="seller-orders" aria-labelledby="seller-orders-heading">
@@ -103,29 +103,33 @@
                     @endforelse
                 </section>
 
-                <section class="seller-order-history" aria-label="Processed order history">
-                    <section class="seller-history-section" id="accepted-history" aria-labelledby="accepted-history-heading">
-                        <header class="seller-history-heading"><h2 id="accepted-history-heading">Accepted history</h2></header>
-                        <div class="seller-history-list">
-                            @forelse ($acceptedOrders as $id => $order)
-                                @include('seller.partials.order-card', ['orderId' => $id, 'order' => $order, 'showActions' => false])
-                            @empty
-                                <p class="seller-history-empty">No accepted orders yet.</p>
-                            @endforelse
-                        </div>
-                    </section>
+                <dialog class="seller-history-dialog" id="accepted-history-dialog" aria-labelledby="accepted-history-heading">
+                    <header class="seller-history-dialog-header">
+                        <div><span class="eyebrow">ORDER HISTORY</span><h2 id="accepted-history-heading">Accepted history</h2></div>
+                        <form method="dialog"><button class="seller-history-dialog-close" type="submit" aria-label="Close accepted order history">&times;</button></form>
+                    </header>
+                    <div class="seller-history-list">
+                        @forelse ($acceptedOrders as $id => $order)
+                            @include('seller.partials.order-card', ['orderId' => $id, 'order' => $order, 'showActions' => false])
+                        @empty
+                            <p class="seller-history-empty">No accepted orders yet.</p>
+                        @endforelse
+                    </div>
+                </dialog>
 
-                    <section class="seller-history-section" id="rejected-history" aria-labelledby="rejected-history-heading">
-                        <header class="seller-history-heading"><h2 id="rejected-history-heading">Rejected history</h2></header>
-                        <div class="seller-history-list">
-                            @forelse ($rejectedOrders as $id => $order)
-                                @include('seller.partials.order-card', ['orderId' => $id, 'order' => $order, 'showActions' => false])
-                            @empty
-                                <p class="seller-history-empty">No rejected orders yet.</p>
-                            @endforelse
-                        </div>
-                    </section>
-                </section>
+                <dialog class="seller-history-dialog" id="rejected-history-dialog" aria-labelledby="rejected-history-heading">
+                    <header class="seller-history-dialog-header">
+                        <div><span class="eyebrow">ORDER HISTORY</span><h2 id="rejected-history-heading">Rejected history</h2></div>
+                        <form method="dialog"><button class="seller-history-dialog-close" type="submit" aria-label="Close rejected order history">&times;</button></form>
+                    </header>
+                    <div class="seller-history-list">
+                        @forelse ($rejectedOrders as $id => $order)
+                            @include('seller.partials.order-card', ['orderId' => $id, 'order' => $order, 'showActions' => false])
+                        @empty
+                            <p class="seller-history-empty">No rejected orders yet.</p>
+                        @endforelse
+                    </div>
+                </dialog>
                 <footer class="seller-footer"><span>© {{ date('Y') }} GENIC. ALL GOOD THINGS.</span><span>GOOD CLOTHES. GOOD ENERGY. ✳</span></footer>
             </main>
         </div>

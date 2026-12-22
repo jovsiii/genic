@@ -1,3 +1,16 @@
+document.querySelectorAll('[data-order-history-dialog]').forEach((trigger) => {
+    const dialogId = trigger.dataset.orderHistoryDialog;
+    const dialog = dialogId ? document.getElementById(dialogId) : null;
+
+    if (!(dialog instanceof HTMLDialogElement)) {
+        console.error('Seller order history trigger has no matching dialog.', trigger);
+
+        return;
+    }
+
+    trigger.addEventListener('click', () => dialog.showModal());
+});
+
 const orderDesk = document.querySelector('[data-orders-revision]');
 const liveUpdateStatus = document.querySelector('#orders-live-update-status');
 
