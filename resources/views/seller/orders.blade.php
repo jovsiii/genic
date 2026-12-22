@@ -1,5 +1,6 @@
 @php
     $statusCounts = collect($orders)->countBy('status');
+    $pendingCount = $statusCounts->get('pending', 0);
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -55,6 +56,14 @@
                 @endif
                 @if (session('error'))
                     <p class="seller-notice seller-notice-error" role="alert">{{ session('error') }}</p>
+                @endif
+
+                @if ($pendingCount > 0)
+                    <div class="seller-pending-orders-notice" role="status" aria-live="polite">
+                        <span class="seller-pending-orders-icon" aria-hidden="true">!</span>
+                        <p>You have {{ $pendingCount }} {{ $pendingCount === 1 ? 'order' : 'orders' }} waiting for your response.</p>
+                        <a href="#seller-orders-heading">REVIEW ORDERS <span aria-hidden="true">↗</span></a>
+                    </div>
                 @endif
 
                 <section class="seller-stats" aria-label="Order summary">

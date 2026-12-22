@@ -17,7 +17,9 @@ class ExampleTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Good clothes.')
-            ->assertSee('The Cargo Shorts')
+            ->assertDontSee('The Denim Jorts')
+            ->assertDontSee('The Everyday Shorts')
+            ->assertDontSee('The Cargo Shorts')
             ->assertDontSee('The Everyday Tee')
             ->assertDontSee('The Longsleeve')
             ->assertSee('data-filter="tshirts"', false)

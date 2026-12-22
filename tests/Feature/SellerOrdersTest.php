@@ -54,12 +54,15 @@ class SellerOrdersTest extends TestCase
         ]);
         $this->app->instance(FirebaseDatabase::class, $database);
 
-        $this->get('/seller/orders')->assertOk()->assertSee('No orders yet.');
+        $this->get('/seller/orders')->assertOk()
+            ->assertSee('No orders yet.')
+            ->assertDontSee('seller-pending-orders-notice', false);
         $this->get('/seller/orders')->assertOk()->assertSee('Shirt')->assertSee('&lt;script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)->assertSee('ACCEPT')->assertSee('REJECT')
             ->assertSee('alex@example.com')->assertSee('09171234567')
             ->assertSee('123 Example Street, Quezon City')
             ->assertSee('₱45.99')->assertSee('₱91.98')->assertSee('Payment: Unpaid')
+            ->assertSee('You have 1 order waiting for your response.')
             ->assertSee('View storefront')
             ->assertDontSee('Cart (0)')
             ->assertDontSee('href="'.route('cart').'"', false);

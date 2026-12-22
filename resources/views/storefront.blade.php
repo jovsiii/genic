@@ -67,12 +67,7 @@
 
         <section class="collection section-wrap" id="collection" aria-labelledby="collection-title">
             @php
-                $featuredProducts = [
-                    ['name' => 'The Denim Jorts', 'category' => 'jorts', 'description' => 'Denim made for easy days.', 'image_url' => null, 'label' => 'JORTS'],
-                    ['name' => 'The Everyday Shorts', 'category' => 'shorts', 'description' => 'Comfortable from morning to evening.', 'image_url' => null, 'label' => 'SHORTS'],
-                    ['name' => 'The Cargo Shorts', 'category' => 'cargo-shorts', 'description' => 'A practical favorite for days out.', 'image_url' => null, 'label' => 'CARGO SHORTS'],
-                ];
-                $products = array_merge($featuredProducts, array_map(fn ($product) => [...$product, 'seller_item' => true], $sellerProducts));
+                $products = array_map(fn ($product) => [...$product, 'seller_item' => true], $sellerProducts);
             @endphp
             <div class="section-heading">
                 <div>
