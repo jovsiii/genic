@@ -13,8 +13,12 @@ class FirebaseAuthentication
     /**
      * @return array{uid: string, email: string, name: string|null}
      */
-    public function authenticate(string $email, string $password, bool $register = false): array
-    {
+    public function authenticate(
+        string $email,
+        string $password,
+        bool $register = false,
+        ?string $displayName = null,
+    ): array {
         $apiKey = config('services.firebase.api_key');
 
         if (! is_string($apiKey) || $apiKey === '') {
@@ -26,17 +30,21 @@ class FirebaseAuthentication
         }
 
         $action = $register ? 'signUp' : 'signInWithPassword';
+        $payload = [
+            'email' => $email,
+            'password' => $password,
+            'returnSecureToken' => true,
+        ];
+        if ($register && is_string($displayName)) {
+            $payload['displayName'] = $displayName;
+        }
 
         try {
             $response = Http::acceptJson()
                 ->connectTimeout(3)
                 ->timeout(10)
                 ->withQueryParameters(['key' => $apiKey])
-                ->post('https://identitytoolkit.googleapis.com/v1/accounts:'.$action, [
-                    'email' => $email,
-                    'password' => $password,
-                    'returnSecureToken' => true,
-                ]);
+                ->post('https://identitytoolkit.googleapis.com/v1/accounts:'.$action, $payload);
         } catch (ConnectionException) {
             Log::warning('Firebase authentication could not be reached.');
 
@@ -67,13 +75,25 @@ class FirebaseAuthentication
         $uid = $response->json('localId');
         $firebaseEmail = $response->json('email');
         $name = $response->json('displayName');
+        $idToken = $response->json('idToken');
 
         if (! is_string($uid) || $uid === '' || strlen($uid) > 128 ||
-            ! is_string($firebaseEmail) || Str::lower($firebaseEmail) !== Str::lower($email)) {
+            ! is_string($firebaseEmail) || Str::lower($firebaseEmail) !== Str::lower($email) ||
+            ! is_string($idToken) || $idToken === '') {
             Log::error('Firebase authentication returned an invalid response.');
 
             throw ValidationException::withMessages([
                 'email' => 'Sign in is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        if ($register) {
+            $this->sendVerificationEmail($firebaseEmail, $idToken);
+        } elseif (! $this->emailIsVerified($idToken)) {
+            $this->sendVerificationEmail($firebaseEmail, $idToken);
+
+            throw ValidationException::withMessages([
+                'email' => 'Please verify your email before logging in. We sent a new verification link; check your inbox and spam folder.',
             ]);
         }
 
@@ -82,5 +102,80 @@ class FirebaseAuthentication
             'email' => Str::lower($firebaseEmail),
             'name' => is_string($name) && $name !== '' ? Str::limit($name, 255, '') : null,
         ];
+    }
+
+    private function emailIsVerified(#[\SensitiveParameter] string $idToken): bool
+    {
+        $apiKey = config('services.firebase.api_key');
+
+        try {
+            $response = Http::acceptJson()
+                ->connectTimeout(3)
+                ->timeout(10)
+                ->withQueryParameters(['key' => $apiKey])
+                ->post('https://identitytoolkit.googleapis.com/v1/accounts:lookup', [
+                    'idToken' => $idToken,
+                ]);
+        } catch (ConnectionException) {
+            Log::warning('Firebase email verification status could not be checked.');
+
+            throw ValidationException::withMessages([
+                'email' => 'Sign in is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        if (! $response->successful()) {
+            Log::error('Firebase email verification lookup failed.', ['status' => $response->status()]);
+
+            throw ValidationException::withMessages([
+                'email' => 'Sign in is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        $users = $response->json('users');
+        $emailVerified = is_array($users) && is_array($users[0] ?? null)
+            ? ($users[0]['emailVerified'] ?? null)
+            : null;
+
+        if (! is_bool($emailVerified)) {
+            Log::error('Firebase email verification lookup returned an invalid response.');
+
+            throw ValidationException::withMessages([
+                'email' => 'Sign in is temporarily unavailable. Please try again later.',
+            ]);
+        }
+
+        return $emailVerified;
+    }
+
+    private function sendVerificationEmail(string $email, #[\SensitiveParameter] string $idToken): void
+    {
+        $apiKey = config('services.firebase.api_key');
+
+        try {
+            $response = Http::acceptJson()
+                ->connectTimeout(3)
+                ->timeout(10)
+                ->withQueryParameters(['key' => $apiKey])
+                ->post('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode', [
+                    'requestType' => 'VERIFY_EMAIL',
+                    'email' => $email,
+                    'idToken' => $idToken,
+                ]);
+        } catch (ConnectionException) {
+            Log::warning('Firebase verification email could not be sent.');
+
+            throw ValidationException::withMessages([
+                'email' => 'We could not send a verification email. Please try again later.',
+            ]);
+        }
+
+        if (! $response->successful()) {
+            Log::warning('Firebase verification email request failed.', ['status' => $response->status()]);
+
+            throw ValidationException::withMessages([
+                'email' => 'We could not send a verification email. Please try again later.',
+            ]);
+        }
     }
 }

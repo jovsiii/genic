@@ -16,17 +16,23 @@ class AuthenticationTest extends TestCase
 
     public function test_guests_can_view_authentication_forms(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Welcome');
+        $this->withSession(['status' => 'Check your email to verify your account.'])
+            ->get('/login')->assertOk()->assertSee('Welcome')
+            ->assertSee('Check your email to verify your account.');
         $this->get('/register')->assertOk()->assertSee('Join the');
     }
 
-    public function test_a_user_can_register_with_firebase_and_is_logged_in(): void
+    public function test_a_user_can_register_with_firebase_and_must_verify_before_signing_in(): void
     {
         config(['services.firebase.api_key' => 'test-key']);
         Http::preventStrayRequests();
         Http::fake([
             'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
                 'localId' => 'firebase-123',
+                'email' => 'alex@example.com',
+                'idToken' => 'signup-id-token',
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
                 'email' => 'alex@example.com',
             ]),
         ]);
@@ -38,16 +44,22 @@ class AuthenticationTest extends TestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'firebase_uid' => 'attacker-controlled',
-        ])->assertRedirect('/');
+        ])->assertRedirect('/login')
+            ->assertSessionHas('status', 'We sent a verification link to alex@example.com. Verify your email before logging in.');
 
         $user = User::where('firebase_uid', 'firebase-123')->firstOrFail();
         $this->assertNotSame($oldUser->id, $user->id);
         $this->assertSame('alex@example.com', $user->email);
         $this->assertFalse(Hash::check('password123', $user->password));
-        $this->assertAuthenticatedAs($user);
-        $this->mockEmptyProductCatalog();
-        $this->get('/')->assertSee('HI, Alex')->assertSee('LOG OUT');
-        Http::assertSent(fn ($request) => $request['email'] === 'alex@example.com' && $request['password'] === 'password123');
+        $this->assertGuest();
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'accounts:signUp')
+            && $request['email'] === 'alex@example.com'
+            && $request['password'] === 'password123'
+            && $request['displayName'] === 'Alex');
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'accounts:sendOobCode')
+            && $request['requestType'] === 'VERIFY_EMAIL'
+            && $request['email'] === 'alex@example.com'
+            && $request['idToken'] === 'signup-id-token');
     }
 
     public function test_storefront_greeting_uses_username_when_profile_name_is_email(): void
@@ -103,6 +115,10 @@ class AuthenticationTest extends TestCase
             'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
                 'localId' => 'firebase-123',
                 'email' => 'alex@example.com',
+                'idToken' => 'signin-id-token',
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:lookup*' => Http::response([
+                'users' => [['emailVerified' => true]],
             ]),
         ]);
         $user = User::factory()->create(['email' => 'alex@example.com', 'firebase_uid' => 'firebase-123']);
@@ -113,7 +129,39 @@ class AuthenticationTest extends TestCase
         $this->get('/login')->assertRedirect('/');
         $this->post('/logout')->assertRedirect('/');
         $this->assertGuest();
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
+    }
+
+    public function test_unverified_user_receives_another_verification_email_and_cannot_log_in(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
+                'localId' => 'firebase-123',
+                'email' => 'alex@example.com',
+                'idToken' => 'signin-id-token',
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:lookup*' => Http::response([
+                'users' => [['emailVerified' => false]],
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
+                'email' => 'alex@example.com',
+            ]),
+        ]);
+
+        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
+            ->assertSessionHasErrors([
+                'email' => 'Please verify your email before logging in. We sent a new verification link; check your inbox and spam folder.',
+            ]);
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+        Http::assertSentCount(3);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'accounts:sendOobCode')
+            && $request['requestType'] === 'VERIFY_EMAIL'
+            && $request['email'] === 'alex@example.com'
+            && $request['idToken'] === 'signin-id-token');
     }
 
     public function test_invalid_credentials_are_rejected_and_login_attempts_are_limited(): void
@@ -146,6 +194,10 @@ class AuthenticationTest extends TestCase
                 'localId' => 'firebase-existing',
                 'email' => 'alex@example.com',
                 'displayName' => 'Firebase Alex',
+                'idToken' => 'signin-id-token',
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:lookup*' => Http::response([
+                'users' => [['emailVerified' => true]],
             ]),
         ]);
         $oldUser = User::factory()->create(['email' => 'alex@example.com']);
@@ -157,7 +209,7 @@ class AuthenticationTest extends TestCase
         $this->assertNotSame($oldUser->id, $user->id);
         $this->assertSame('Firebase Alex', $user->name);
         $this->assertAuthenticatedAs($user);
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
     }
 
     public function test_invalid_firebase_response_does_not_log_in_a_user(): void

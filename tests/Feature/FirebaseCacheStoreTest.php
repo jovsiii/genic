@@ -61,17 +61,30 @@ class FirebaseCacheStoreTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
-                'localId' => 'uid-123', 'email' => 'alex@example.com',
+                'localId' => 'uid-123', 'email' => 'alex@example.com', 'idToken' => 'signup-id-token',
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
+                'email' => 'alex@example.com',
             ]),
             'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
-                'localId' => 'uid-123', 'email' => 'alex@example.com',
+                'localId' => 'uid-123', 'email' => 'alex@example.com', 'idToken' => 'signin-id-token',
+            ]),
+            'https://identitytoolkit.googleapis.com/v1/accounts:lookup*' => Http::response([
+                'users' => [['emailVerified' => true]],
             ]),
         ]);
 
-        $response = $this->post('/register', [
+        $this->post('/register', [
             'name' => 'Alex', 'email' => 'alex@example.com',
             'password' => 'password123', 'password_confirmation' => 'password123',
+        ])->assertRedirect('/login');
+        $this->assertGuest();
+
+        $response = $this->post('/login', [
+            'email' => 'alex@example.com',
+            'password' => 'password123',
         ])->assertRedirect('/');
+        $this->assertAuthenticated();
         $cookie = $response->getCookie(config('session.cookie'))->getValue();
         Auth::forgetGuards();
         Session::forgetDrivers();
@@ -83,10 +96,8 @@ class FirebaseCacheStoreTest extends TestCase
             ->get('/')->assertOk()->assertSee('HI, Alex');
         $this->post('/logout')->assertRedirect('/');
         Auth::forgetGuards();
-        $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
-            ->assertRedirect('/');
-        $this->assertAuthenticated();
-        Http::assertSentCount(2);
+        $this->assertGuest();
+        Http::assertSentCount(4);
     }
 
     private function useFakeDatabaseWithOneConflict(): void

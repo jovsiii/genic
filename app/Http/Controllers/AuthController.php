@@ -74,12 +74,18 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ]);
 
-        $identity = $firebase->authenticate($data['email'], $data['password'], register: true);
-        $user = $this->findOrCreateFirebaseUser($identity, $data['name']);
-        Auth::login($user);
-        $request->session()->regenerate();
+        $identity = $firebase->authenticate(
+            $data['email'],
+            $data['password'],
+            register: true,
+            displayName: $data['name'],
+        );
+        $this->findOrCreateFirebaseUser($identity, $data['name']);
 
-        return redirect()->route('home');
+        return redirect()->route('login')->with(
+            'status',
+            'We sent a verification link to '.$identity['email'].'. Verify your email before logging in.',
+        );
     }
 
     /**

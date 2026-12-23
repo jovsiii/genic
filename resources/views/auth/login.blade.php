@@ -5,6 +5,9 @@
 @section('intro', 'Good to see you again. Log in to your GENIC account.')
 
 @section('form')
+    @if (session('status'))
+        <p class="field-help" role="status">{{ session('status') }}</p>
+    @endif
     <form method="POST" action="{{ route('login.store') }}" class="auth-form">
         @csrf
         <label for="email">EMAIL ADDRESS</label>
