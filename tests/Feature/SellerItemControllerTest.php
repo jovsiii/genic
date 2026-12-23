@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\CloudinaryStorage;
 use App\FirebaseDatabase;
+use App\Models\User;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -15,6 +17,24 @@ use Tests\TestCase;
 
 class SellerItemControllerTest extends TestCase
 {
+    public function test_owner_is_authorized_by_firebase_uid_with_eloquent_user_provider(): void
+    {
+        config([
+            'auth.providers.users.driver' => 'eloquent',
+            'services.firebase.seller_uid' => 'owner',
+        ]);
+        $owner = new User([
+            'name' => 'Owner',
+            'email' => 'owner@example.com',
+            'firebase_uid' => 'owner',
+        ]);
+        $owner->id = 42;
+
+        $this->actingAs($owner);
+
+        $this->assertTrue(Gate::allows('manage-seller-orders'));
+    }
+
     public function test_guests_and_customers_cannot_manage_items(): void
     {
         config(['auth.providers.users.driver' => 'firebase', 'services.firebase.seller_uid' => 'owner']);

@@ -6,6 +6,7 @@ use App\FirebaseCacheStore;
 use App\FirebaseDatabase;
 use App\FirebaseServiceAccount;
 use App\FirebaseUserProvider;
+use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Session\CacheBasedSessionHandler;
 use Illuminate\Support\Facades\Auth;
@@ -40,11 +41,25 @@ class AppServiceProvider extends ServiceProvider
         Auth::provider('firebase', fn ($app) => $app->make(FirebaseUserProvider::class));
         Gate::define('manage-seller-orders', function (Authenticatable $user): bool {
             $sellerUid = config('services.firebase.seller_uid');
-            $uid = $user->getAuthIdentifier();
+            if (! is_string($sellerUid) || $sellerUid === '') {
+                return false;
+            }
 
-            return config('auth.providers.users.driver') === 'firebase'
-                && is_string($sellerUid) && $sellerUid !== ''
-                && is_string($uid) && hash_equals($sellerUid, $uid);
+            $uid = $user->getAuthIdentifier();
+            if (config('auth.providers.users.driver') === 'firebase'
+                && is_string($uid)
+                && hash_equals($sellerUid, $uid)) {
+                return true;
+            }
+
+            if ($user instanceof User
+                && method_exists($user, 'getAttribute')) {
+                $firebaseUid = $user->getAttribute('firebase_uid');
+
+                return is_string($firebaseUid) && hash_equals($sellerUid, $firebaseUid);
+            }
+
+            return false;
         });
 
         if ($this->app->isProduction()) {
