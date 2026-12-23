@@ -4,25 +4,25 @@ namespace Tests\Feature;
 
 use App\FirebaseDatabase;
 use App\FirebaseUserProvider;
+use App\Mail\EmailVerificationCode;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Tests\TestCase;
 
 class FirebaseRealtimeAuthenticationTest extends TestCase
 {
-    public function test_registration_stores_firebase_profile_and_sends_verification_without_authentication(): void
+    public function test_registration_stores_firebase_profile_and_sends_a_code_without_authentication(): void
     {
         config(['auth.providers.users.driver' => 'firebase', 'services.firebase.api_key' => 'test-key']);
         Event::fake([Registered::class]);
+        Mail::fake();
         Http::preventStrayRequests();
         Http::fake([
             'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
                 'localId' => 'uid-123', 'email' => 'alex@example.com', 'idToken' => 'signup-id-token',
-            ]),
-            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
-                'email' => 'alex@example.com',
             ]),
         ]);
         $profile = [
@@ -30,20 +30,24 @@ class FirebaseRealtimeAuthenticationTest extends TestCase
             'name' => 'Alex', 'email' => 'alex@example.com',
         ];
         $path = 'users/'.hash('sha256', 'uid-123');
+        $codePath = 'email_verification_codes/'.hash('sha256', 'uid-123');
         $database = Mockery::mock(FirebaseDatabase::class);
-        $database->shouldReceive('getWithEtag')->once()->with($path)->andReturn([null, 'etag']);
-        $database->shouldReceive('put')->once()->with($path, $profile, 'etag')->andReturn(true);
+        $database->shouldReceive('getWithEtag')->once()->with($path)->andReturn([null, 'profile-etag']);
+        $database->shouldReceive('put')->once()->with($path, $profile, 'profile-etag')->andReturn(true);
+        $database->shouldReceive('getWithEtag')->once()->with($codePath)->andReturn([null, 'code-etag']);
+        $database->shouldReceive('put')->once()->with($codePath, Mockery::type('array'), 'code-etag')->andReturn(true);
         $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->post('/register', [
             'name' => 'Alex', 'email' => 'alex@example.com',
             'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect('/login')
-            ->assertSessionHas('status', 'We sent a verification link to alex@example.com. Verify your email before logging in.');
+        ])->assertRedirect(route('verification.code.show'))
+            ->assertSessionHas('status', 'We sent a six-digit verification code to alex@example.com. Enter it below to activate your account.');
 
         $this->assertGuest();
         Event::assertDispatched(Registered::class);
-        Http::assertSentCount(2);
+        Mail::assertSent(EmailVerificationCode::class);
+        Http::assertSentCount(1);
     }
 
     public function test_unknown_firebase_profile_does_not_authenticate_an_existing_session(): void

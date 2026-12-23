@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\EmailVerificationCodeService;
 use App\FirebaseAuthentication;
 use App\FirebaseUserProvider;
 use App\Models\User;
@@ -30,8 +31,11 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function login(Request $request, FirebaseAuthentication $firebase): RedirectResponse
-    {
+    public function login(
+        Request $request,
+        FirebaseAuthentication $firebase,
+        EmailVerificationCodeService $verificationCodes,
+    ): RedirectResponse {
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string'],
@@ -55,6 +59,16 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($key);
+        if (! $identity['email_verified'] &&
+            ! $verificationCodes->isVerified($identity['uid'], $identity['email'])) {
+            return $this->beginEmailVerification(
+                $request,
+                $identity,
+                $identity['name'] ?? $identity['email'],
+                $verificationCodes,
+            );
+        }
+
         $user = $this->findOrCreateFirebaseUser($identity, $identity['name'] ?? $identity['email']);
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
@@ -62,8 +76,11 @@ class AuthController extends Controller
         return redirect()->intended(route('home'));
     }
 
-    public function register(Request $request, FirebaseAuthentication $firebase): RedirectResponse
-    {
+    public function register(
+        Request $request,
+        FirebaseAuthentication $firebase,
+        EmailVerificationCodeService $verificationCodes,
+    ): RedirectResponse {
         if (is_string($request->input('email'))) {
             $request->merge(['email' => Str::lower($request->input('email'))]);
         }
@@ -74,22 +91,19 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ]);
 
+        $verificationCodes->assertMailConfigured();
         $identity = $firebase->authenticate(
             $data['email'],
             $data['password'],
             register: true,
             displayName: $data['name'],
         );
-        $this->findOrCreateFirebaseUser($identity, $data['name']);
 
-        return redirect()->route('login')->with(
-            'status',
-            'We sent a verification link to '.$identity['email'].'. Verify your email before logging in.',
-        );
+        return $this->beginEmailVerification($request, $identity, $data['name'], $verificationCodes);
     }
 
     /**
-     * @param  array{uid: string, email: string, name: string|null}  $identity
+     * @param  array{uid: string, email: string, name: string|null, email_verified: bool}  $identity
      */
     private function findOrCreateFirebaseUser(array $identity, string $name): Authenticatable
     {
@@ -111,6 +125,112 @@ class AuthController extends Controller
         }
 
         return $user;
+    }
+
+    public function showVerificationCode(Request $request): View|RedirectResponse
+    {
+        $pending = $this->pendingVerification($request);
+
+        if ($pending === null) {
+            return redirect()->route('login');
+        }
+
+        return view('auth.verify-email', ['email' => $pending['email']]);
+    }
+
+    public function verifyEmailCode(
+        Request $request,
+        EmailVerificationCodeService $verificationCodes,
+    ): RedirectResponse {
+        $pending = $this->pendingVerification($request);
+
+        if ($pending === null) {
+            return redirect()->route('login');
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'digits:6'],
+        ]);
+
+        $verificationCodes->verify($pending['uid'], $pending['email'], $data['code']);
+
+        $user = $this->findOrCreateFirebaseUser([
+            'uid' => $pending['uid'],
+            'email' => $pending['email'],
+            'name' => $pending['name'],
+            'email_verified' => true,
+        ], $pending['name']);
+        Auth::login($user);
+        $request->session()->forget('pending_email_verification');
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('home'));
+    }
+
+    public function resendVerificationCode(
+        Request $request,
+        EmailVerificationCodeService $verificationCodes,
+    ): RedirectResponse {
+        $pending = $this->pendingVerification($request);
+
+        if ($pending === null) {
+            return redirect()->route('login');
+        }
+
+        $sent = $verificationCodes->send($pending['uid'], $pending['email'], $pending['name']);
+        $status = $sent
+            ? 'A new verification code was sent to '.$pending['email'].'.'
+            : 'A code was sent recently, or this email is already verified. Try logging in or wait before requesting another code.';
+
+        return redirect()->route('verification.code.show')->with('status', $status);
+    }
+
+    /**
+     * @param  array{uid: string, email: string, name: string|null, email_verified: bool}  $identity
+     */
+    private function beginEmailVerification(
+        Request $request,
+        array $identity,
+        string $name,
+        EmailVerificationCodeService $verificationCodes,
+    ): RedirectResponse {
+        $verificationCodes->assertMailConfigured();
+        $this->findOrCreateFirebaseUser($identity, $name);
+
+        $pending = [
+            'uid' => $identity['uid'],
+            'email' => $identity['email'],
+            'name' => $name,
+        ];
+        $request->session()->put('pending_email_verification', $pending);
+
+        $sent = $verificationCodes->send($identity['uid'], $identity['email'], $name);
+        $status = $sent
+            ? 'We sent a six-digit verification code to '.$identity['email'].'. Enter it below to activate your account.'
+            : 'A code was sent recently, or this email is already verified. Try logging in or wait before requesting another code.';
+
+        return redirect()->route('verification.code.show')->with('status', $status);
+    }
+
+    /**
+     * @return array{uid: string, email: string, name: string}|null
+     */
+    private function pendingVerification(Request $request): ?array
+    {
+        $pending = $request->session()->get('pending_email_verification');
+
+        if (! is_array($pending) ||
+            ! is_string($pending['uid'] ?? null) ||
+            ! is_string($pending['email'] ?? null) ||
+            ! is_string($pending['name'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'uid' => $pending['uid'],
+            'email' => $pending['email'],
+            'name' => $pending['name'],
+        ];
     }
 
     public function logout(Request $request): RedirectResponse

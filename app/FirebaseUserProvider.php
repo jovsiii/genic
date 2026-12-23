@@ -12,7 +12,7 @@ class FirebaseUserProvider implements UserProvider
 {
     public function __construct(private FirebaseDatabase $database) {}
 
-    /** @param array{uid: string, email: string, name: string|null} $identity */
+    /** @param array{uid: string, email: string, name: string|null, email_verified: bool} $identity */
     public function findOrCreate(array $identity, string $name): GenericUser
     {
         $path = $this->userPath($identity['uid']);

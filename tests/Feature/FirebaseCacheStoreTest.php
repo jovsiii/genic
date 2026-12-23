@@ -63,9 +63,6 @@ class FirebaseCacheStoreTest extends TestCase
             'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
                 'localId' => 'uid-123', 'email' => 'alex@example.com', 'idToken' => 'signup-id-token',
             ]),
-            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
-                'email' => 'alex@example.com',
-            ]),
             'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
                 'localId' => 'uid-123', 'email' => 'alex@example.com', 'idToken' => 'signin-id-token',
             ]),
@@ -77,7 +74,7 @@ class FirebaseCacheStoreTest extends TestCase
         $this->post('/register', [
             'name' => 'Alex', 'email' => 'alex@example.com',
             'password' => 'password123', 'password_confirmation' => 'password123',
-        ])->assertRedirect('/login');
+        ])->assertRedirect(route('verification.code.show'));
         $this->assertGuest();
 
         $response = $this->post('/login', [
@@ -97,7 +94,7 @@ class FirebaseCacheStoreTest extends TestCase
         $this->post('/logout')->assertRedirect('/');
         Auth::forgetGuards();
         $this->assertGuest();
-        Http::assertSentCount(4);
+        Http::assertSentCount(3);
     }
 
     private function useFakeDatabaseWithOneConflict(): void

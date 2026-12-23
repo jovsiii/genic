@@ -29,6 +29,11 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.store');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1')->name('register.store');
+    Route::get('/verify-email', [AuthController::class, 'showVerificationCode'])->name('verification.code.show');
+    Route::post('/verify-email', [AuthController::class, 'verifyEmailCode'])
+        ->middleware('throttle:10,1')->name('verification.code.verify');
+    Route::post('/verify-email/resend', [AuthController::class, 'resendVerificationCode'])
+        ->middleware('throttle:3,1')->name('verification.code.resend');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');

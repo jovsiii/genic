@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\FirebaseDatabase;
+use App\Mail\EmailVerificationCode;
 use App\Models\User;
 use App\ProductCatalog;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Tests\TestCase;
 
@@ -25,6 +28,7 @@ class AuthenticationTest extends TestCase
     public function test_a_user_can_register_with_firebase_and_must_verify_before_signing_in(): void
     {
         config(['services.firebase.api_key' => 'test-key']);
+        Mail::fake();
         Http::preventStrayRequests();
         Http::fake([
             'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
@@ -32,10 +36,12 @@ class AuthenticationTest extends TestCase
                 'email' => 'alex@example.com',
                 'idToken' => 'signup-id-token',
             ]),
-            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
-                'email' => 'alex@example.com',
-            ]),
         ]);
+        $codePath = 'email_verification_codes/'.hash('sha256', 'firebase-123');
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->once()->with($codePath)->andReturn([null, 'etag']);
+        $database->shouldReceive('put')->once()->with($codePath, Mockery::type('array'), 'etag')->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
         $oldUser = User::factory()->create(['email' => 'alex@example.com']);
 
         $this->post('/register', [
@@ -44,22 +50,75 @@ class AuthenticationTest extends TestCase
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'firebase_uid' => 'attacker-controlled',
-        ])->assertRedirect('/login')
-            ->assertSessionHas('status', 'We sent a verification link to alex@example.com. Verify your email before logging in.');
+        ])->assertRedirect(route('verification.code.show'))
+            ->assertSessionHas('status', 'We sent a six-digit verification code to alex@example.com. Enter it below to activate your account.');
 
         $user = User::where('firebase_uid', 'firebase-123')->firstOrFail();
         $this->assertNotSame($oldUser->id, $user->id);
         $this->assertSame('alex@example.com', $user->email);
         $this->assertFalse(Hash::check('password123', $user->password));
         $this->assertGuest();
+        Mail::assertSent(EmailVerificationCode::class, fn (EmailVerificationCode $mail): bool => $mail->hasTo('alex@example.com')
+            && $mail->name === 'Alex'
+            && preg_match('/\A[0-9]{6}\z/', $mail->code) === 1);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'accounts:signUp')
             && $request['email'] === 'alex@example.com'
             && $request['password'] === 'password123'
             && $request['displayName'] === 'Alex');
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'accounts:sendOobCode')
-            && $request['requestType'] === 'VERIFY_EMAIL'
-            && $request['email'] === 'alex@example.com'
-            && $request['idToken'] === 'signup-id-token');
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_user_can_verify_the_registration_code_and_sign_in(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Mail::fake();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
+                'localId' => 'firebase-123',
+                'email' => 'alex@example.com',
+                'idToken' => 'signup-id-token',
+            ]),
+        ]);
+        $codePath = 'email_verification_codes/'.hash('sha256', 'firebase-123');
+        $record = null;
+        $version = 0;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->with($codePath)->andReturnUsing(
+            function () use (&$record, &$version): array {
+                return [$record, (string) $version];
+            },
+        );
+        $database->shouldReceive('put')->with($codePath, Mockery::type('array'), Mockery::type('string'))
+            ->andReturnUsing(function (string $path, array $value, string $etag) use (&$record, &$version, $codePath): bool {
+                if ($path !== $codePath || $etag !== (string) $version) {
+                    return false;
+                }
+
+                $record = $value;
+                $version++;
+
+                return true;
+            });
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->post('/register', [
+            'name' => 'Alex',
+            'email' => 'alex@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('verification.code.show'));
+
+        $mail = Mail::sent(EmailVerificationCode::class)->first();
+        $this->assertNotNull($mail);
+        $this->post(route('verification.code.verify'), ['code' => $mail->code])
+            ->assertRedirect('/');
+
+        $this->assertAuthenticatedAs(User::where('firebase_uid', 'firebase-123')->firstOrFail());
+        $this->assertSame([
+            'email' => 'alex@example.com',
+            'verified_at' => now()->timestamp,
+        ], $record);
     }
 
     public function test_storefront_greeting_uses_username_when_profile_name_is_email(): void
@@ -135,6 +194,7 @@ class AuthenticationTest extends TestCase
     public function test_unverified_user_receives_another_verification_email_and_cannot_log_in(): void
     {
         config(['services.firebase.api_key' => 'test-key']);
+        Mail::fake();
         Http::preventStrayRequests();
         Http::fake([
             'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword*' => Http::response([
@@ -145,23 +205,34 @@ class AuthenticationTest extends TestCase
             'https://identitytoolkit.googleapis.com/v1/accounts:lookup*' => Http::response([
                 'users' => [['emailVerified' => false]],
             ]),
-            'https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode*' => Http::response([
-                'email' => 'alex@example.com',
-            ]),
         ]);
+        $codePath = 'email_verification_codes/'.hash('sha256', 'firebase-123');
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with($codePath)->andReturnNull();
+        $database->shouldReceive('getWithEtag')->once()->with($codePath)->andReturn([null, 'etag']);
+        $database->shouldReceive('put')->once()->with($codePath, Mockery::type('array'), 'etag')->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
 
         $this->post('/login', ['email' => 'alex@example.com', 'password' => 'password123'])
-            ->assertSessionHasErrors([
-                'email' => 'Please verify your email before logging in. We sent a new verification link; check your inbox and spam folder.',
-            ]);
+            ->assertRedirect(route('verification.code.show'))
+            ->assertSessionHas('status', 'We sent a six-digit verification code to alex@example.com. Enter it below to activate your account.');
 
         $this->assertGuest();
-        $this->assertDatabaseCount('users', 0);
-        Http::assertSentCount(3);
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'accounts:sendOobCode')
-            && $request['requestType'] === 'VERIFY_EMAIL'
-            && $request['email'] === 'alex@example.com'
-            && $request['idToken'] === 'signin-id-token');
+        $this->assertDatabaseHas('users', ['firebase_uid' => 'firebase-123']);
+        Mail::assertSent(EmailVerificationCode::class);
+        Http::assertSentCount(2);
+    }
+
+    public function test_verification_rejects_a_code_that_is_not_six_digits(): void
+    {
+        $this->withSession(['pending_email_verification' => [
+            'uid' => 'firebase-123',
+            'email' => 'alex@example.com',
+            'name' => 'Alex',
+        ]])->post(route('verification.code.verify'), ['code' => '123'])
+            ->assertSessionHasErrors(['code' => 'The code field must be 6 digits.']);
+
+        $this->assertGuest();
     }
 
     public function test_invalid_credentials_are_rejected_and_login_attempts_are_limited(): void

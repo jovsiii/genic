@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 class FirebaseAuthentication
 {
     /**
-     * @return array{uid: string, email: string, name: string|null}
+     * @return array{uid: string, email: string, name: string|null, email_verified: bool}
      */
     public function authenticate(
         string $email,
@@ -87,20 +87,11 @@ class FirebaseAuthentication
             ]);
         }
 
-        if ($register) {
-            $this->sendVerificationEmail($firebaseEmail, $idToken);
-        } elseif (! $this->emailIsVerified($idToken)) {
-            $this->sendVerificationEmail($firebaseEmail, $idToken);
-
-            throw ValidationException::withMessages([
-                'email' => 'Please verify your email before logging in. We sent a new verification link; check your inbox and spam folder.',
-            ]);
-        }
-
         return [
             'uid' => $uid,
             'email' => Str::lower($firebaseEmail),
             'name' => is_string($name) && $name !== '' ? Str::limit($name, 255, '') : null,
+            'email_verified' => ! $register && $this->emailIsVerified($idToken),
         ];
     }
 
@@ -146,36 +137,5 @@ class FirebaseAuthentication
         }
 
         return $emailVerified;
-    }
-
-    private function sendVerificationEmail(string $email, #[\SensitiveParameter] string $idToken): void
-    {
-        $apiKey = config('services.firebase.api_key');
-
-        try {
-            $response = Http::acceptJson()
-                ->connectTimeout(3)
-                ->timeout(10)
-                ->withQueryParameters(['key' => $apiKey])
-                ->post('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode', [
-                    'requestType' => 'VERIFY_EMAIL',
-                    'email' => $email,
-                    'idToken' => $idToken,
-                ]);
-        } catch (ConnectionException) {
-            Log::warning('Firebase verification email could not be sent.');
-
-            throw ValidationException::withMessages([
-                'email' => 'We could not send a verification email. Please try again later.',
-            ]);
-        }
-
-        if (! $response->successful()) {
-            Log::warning('Firebase verification email request failed.', ['status' => $response->status()]);
-
-            throw ValidationException::withMessages([
-                'email' => 'We could not send a verification email. Please try again later.',
-            ]);
-        }
     }
 }
