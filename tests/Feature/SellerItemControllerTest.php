@@ -75,7 +75,7 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('multiple', false)
             ->assertSee('id="image-previews"', false)
             ->assertSee('aria-label="Selected item photos"', false)
-            ->assertSee('remove any that are wrong before adding the item')
+            ->assertSee('Choose at least one photo')
             ->assertSee('js/seller-items.js', false)
             ->assertDontSee('name="image_url"', false)
             ->assertDontSee('IMAGE URL')
@@ -93,6 +93,12 @@ class SellerItemControllerTest extends TestCase
     public function test_owner_can_add_a_storefront_item(): void
     {
         $this->asOwner();
+        $storage = Mockery::mock(CloudinaryStorage::class);
+        $storage->shouldReceive('uploadProductImage')->once()
+            ->withArgs(fn (string $id, UploadedFile $image): bool => Str::isUuid($id)
+                && $image->getClientOriginalName() === 'tee.png')
+            ->andReturn('https://images.example.com/tee.png');
+        $this->app->instance(CloudinaryStorage::class, $storage);
         $savedPath = null;
         $savedProduct = null;
         $database = Mockery::mock(FirebaseDatabase::class);
@@ -113,6 +119,7 @@ class SellerItemControllerTest extends TestCase
             'description' => 'An easy everyday layer.',
             'price' => '29.95',
             'stock_quantity' => '7',
+            'images' => [UploadedFile::fake()->createWithContent('tee.png', 'image data')],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -126,8 +133,8 @@ class SellerItemControllerTest extends TestCase
             'sizes' => [],
             'stock_by_size' => [],
             'price_cents' => 2995,
-            'image_urls' => [],
-            'image_url' => null,
+            'image_urls' => ['https://images.example.com/tee.png'],
+            'image_url' => 'https://images.example.com/tee.png',
         ], $savedProduct);
     }
 
@@ -144,7 +151,23 @@ class SellerItemControllerTest extends TestCase
             'category' => 'The category field is required.',
             'description' => 'The description field is required.',
             'price' => 'The price field is required.',
+            'images' => 'The images field is required.',
         ]);
+    }
+
+    public function test_owner_can_delete_an_item(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('getWithEtag')->once()
+            ->with('products/item1')
+            ->andReturn([['name' => 'The New Tee'], 'v1']);
+        $database->shouldReceive('delete')->once()->with('products/item1');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->delete(route('seller.items.destroy', 'item1'))
+            ->assertRedirect(route('seller.items.index'))
+            ->assertSessionHas('success', 'Item deleted.');
     }
 
     public function test_item_creation_rejects_a_zero_price(): void
@@ -185,6 +208,9 @@ class SellerItemControllerTest extends TestCase
     public function test_owner_can_save_available_sizes_for_a_storefront_item(): void
     {
         $this->asOwner();
+        $storage = Mockery::mock(CloudinaryStorage::class);
+        $storage->shouldReceive('uploadProductImage')->once()->andReturn('https://images.example.com/sized-tee.png');
+        $this->app->instance(CloudinaryStorage::class, $storage);
         $savedProduct = null;
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
@@ -204,6 +230,7 @@ class SellerItemControllerTest extends TestCase
             'price' => '29.95',
             'stock_by_size' => ['S' => '2', 'M' => '5', 'L' => '1'],
             'sizes' => ['S', 'M', 'L'],
+            'images' => [UploadedFile::fake()->createWithContent('sized-tee.png', 'image data')],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -250,6 +277,9 @@ class SellerItemControllerTest extends TestCase
     public function test_owner_can_create_a_shared_category_and_see_it_as_a_storefront_filter(): void
     {
         $this->asOwner();
+        $storage = Mockery::mock(CloudinaryStorage::class);
+        $storage->shouldReceive('uploadProductImage')->once()->andReturn('https://images.example.com/hoodie.png');
+        $this->app->instance(CloudinaryStorage::class, $storage);
         $savedCategory = null;
         $savedProduct = null;
         $categoryKey = null;
@@ -300,6 +330,7 @@ class SellerItemControllerTest extends TestCase
             'description' => 'A soft weekend layer.',
             'price' => '54.00',
             'stock_quantity' => '4',
+            'images' => [UploadedFile::fake()->createWithContent('hoodie.png', 'image data')],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -409,6 +440,9 @@ class SellerItemControllerTest extends TestCase
     public function test_owner_can_reuse_a_saved_custom_category_for_another_item(): void
     {
         $this->asOwner();
+        $storage = Mockery::mock(CloudinaryStorage::class);
+        $storage->shouldReceive('uploadProductImage')->once()->andReturn('https://images.example.com/another-hoodie.png');
+        $this->app->instance(CloudinaryStorage::class, $storage);
         $savedProduct = null;
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('get')->once()->with('categories')->andReturn(['hoodies' => 'Hoodies']);
@@ -427,6 +461,7 @@ class SellerItemControllerTest extends TestCase
             'description' => 'Another soft layer.',
             'price' => '39.50',
             'stock_quantity' => '3',
+            'images' => [UploadedFile::fake()->createWithContent('another-hoodie.png', 'image data')],
         ])->assertRedirect(route('seller.items.index'))
             ->assertSessionHas('success', 'Item added to your store.');
 
@@ -447,6 +482,7 @@ class SellerItemControllerTest extends TestCase
             'new_category' => '!!!',
             'description' => 'A soft weekend layer.',
             'price' => '54.00',
+            'images' => [UploadedFile::fake()->createWithContent('hoodie.png', 'image data')],
         ])->assertSessionHasErrors([
             'new_category' => 'Enter a category name containing letters or numbers.',
         ]);

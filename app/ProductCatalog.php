@@ -208,6 +208,22 @@ class ProductCatalog
         return true;
     }
 
+    public function delete(string $id): bool
+    {
+        [$product] = $this->database->getWithEtag('products/'.$id);
+        if ($product === null) {
+            return false;
+        }
+
+        if (! is_array($product)) {
+            throw new RuntimeException('Firebase product data is invalid.');
+        }
+
+        $this->database->delete('products/'.$id);
+
+        return true;
+    }
+
     /**
      * @param  array<string, mixed>  $products
      * @param  list<array<string, mixed>>  $items

@@ -40,6 +40,8 @@ Route::middleware(['auth', 'can:manage-seller-orders'])->prefix('seller')->name(
         ->where('item', '[A-Za-z0-9_-]+')->name('items.edit');
     Route::put('/items/{item}', [SellerItemController::class, 'update'])
         ->where('item', '[A-Za-z0-9_-]+')->name('items.update');
+    Route::delete('/items/{item}', [SellerItemController::class, 'destroy'])
+        ->where('item', '[A-Za-z0-9_-]+')->name('items.destroy');
     Route::get('/orders', [SellerOrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/revision', [SellerOrderController::class, 'revision'])->name('orders.revision');
     Route::get('/orders/{order}/payment-proof', [SellerOrderController::class, 'paymentProof'])

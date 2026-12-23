@@ -168,6 +168,10 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-product-price-missing{color:var(--muted)!important;font-size:9px!important;letter-spacing:.08em}
 .seller-product-stock{color:#d0d6ca!important;font-size:11px!important;font-weight:700}
 .seller-product-edit{display:inline-block;margin-top:12px;color:var(--lime);font-size:9px;font-weight:700;letter-spacing:.1em}
+.seller-product-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.seller-product-actions form{margin:0}
+.seller-product-delete{min-height:34px;padding:0 10px;border:1px solid #a56c6c;background:#211817;color:#f0bbbb;font-size:9px;font-weight:700;letter-spacing:.08em;cursor:pointer}
+.seller-product-delete:hover{background:#3d2928;border-color:#f0bbbb}
 .seller-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
 .seller-product-card{min-width:0;background:#191e18;border:1px solid #343b32}
 .seller-product-image{height:230px;background:#343a32}

@@ -54,7 +54,7 @@ class SellerItemController extends Controller
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'image_url' => ['prohibited'],
-            'images' => ['nullable', 'array'],
+            'images' => ['required', 'array', 'min:1'],
             'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             ...$this->sizeValidationRules(),
             ...$this->stockValidationRules($request),
@@ -122,6 +122,13 @@ class SellerItemController extends Controller
         abort_unless($catalog->update($item, $product), 404);
 
         return redirect()->route('seller.items.index')->with('success', 'Item updated.');
+    }
+
+    public function destroy(string $item, ProductCatalog $catalog): RedirectResponse
+    {
+        abort_unless($catalog->delete($item), 404);
+
+        return redirect()->route('seller.items.index')->with('success', 'Item deleted.');
     }
 
     private function priceToCents(string $price): int

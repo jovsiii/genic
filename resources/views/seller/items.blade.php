@@ -219,9 +219,9 @@
                                 @error('description') <p class="field-error" id="description-error" role="alert">{{ $message }}</p> @enderror
                             </div>
                             <div class="seller-item-field seller-item-field-wide">
-                                <label for="images">UPLOAD ITEM PHOTOS <span>(OPTIONAL, MULTIPLE, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
-                                <input id="images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="images-help @if ($errors->has('images') || $errors->has('images.*')) images-error @endif">
-                                <p class="field-help" id="images-help">Choose as many photos as you need. Preview them below and remove any that are wrong before adding the item.</p>
+                                <label for="images">UPLOAD ITEM PHOTOS <span>(REQUIRED, MULTIPLE, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
+                                <input id="images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple required aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="images-help @if ($errors->has('images') || $errors->has('images.*')) images-error @endif">
+                                <p class="field-help" id="images-help">Choose at least one photo. Preview it below and remove it if it is wrong before adding the item.</p>
                                 @if ($errors->has('images') || $errors->has('images.*'))
                                     <p class="field-error" id="images-error" role="alert">{{ $errors->first('images') ?: $errors->first('images.*') }}</p>
                                 @endif
@@ -268,7 +268,14 @@
                                             <p class="seller-product-stock">{{ $product['stock_quantity'] }} in stock{{ $product['stock_quantity'] === 0 ? ' · SOLD' : '' }}</p>
                                         @endif
                                         <p>{{ $product['description'] }}</p>
-                                        <a class="seller-product-edit" href="{{ route('seller.items.edit', $id) }}">EDIT ITEM</a>
+                                        <div class="seller-product-actions">
+                                            <a class="seller-product-edit" href="{{ route('seller.items.edit', $id) }}">EDIT ITEM</a>
+                                            <form method="POST" action="{{ route('seller.items.destroy', $id) }}" onsubmit="return confirm('Delete this item from the storefront?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button class="seller-product-delete" type="submit">DELETE ITEM</button>
+                                            </form>
+                                        </div>
                                     </div>
                                 </article>
                             @endforeach
