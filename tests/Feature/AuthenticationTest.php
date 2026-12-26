@@ -172,7 +172,7 @@ class AuthenticationTest extends TestCase
         Http::preventStrayRequests();
         Http::fake([
             'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
-                'error' => ['message' => 'API_KEY_INVALID'],
+                'error' => ['message' => 'API key not valid. Please pass a valid API key.'],
             ], 400),
         ]);
 
