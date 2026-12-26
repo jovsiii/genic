@@ -59,13 +59,19 @@ class FirebaseAuthentication
                 $code === 'EMAIL_EXISTS' => 'An account with this email already exists.',
                 in_array($code, ['EMAIL_NOT_FOUND', 'INVALID_PASSWORD', 'INVALID_LOGIN_CREDENTIALS', 'INVALID_EMAIL'], true) => 'The email or password is incorrect.',
                 $code === 'USER_DISABLED' => 'This account has been disabled.',
+                $code === 'OPERATION_NOT_ALLOWED' => 'Email/password sign-in is disabled in Firebase. Enable Email/Password under Authentication sign-in providers.',
+                $code === 'API_KEY_INVALID' => 'The Firebase Web API key is invalid. Use the apiKey value from this Firebase project.',
+                in_array($code, ['API_KEY_SERVICE_BLOCKED', 'API_KEY_HTTP_REFERRER_BLOCKED'], true) => 'The Firebase API key is blocked from using Authentication. Check its API restrictions.',
                 is_string($code) && (str_starts_with($code, 'WEAK_PASSWORD') || str_starts_with($code, 'PASSWORD_DOES_NOT_MEET_REQUIREMENTS')) => 'This password does not meet the account security requirements.',
                 $code === 'TOO_MANY_ATTEMPTS_TRY_LATER' => 'Too many attempts. Please try again later.',
                 default => null,
             };
 
             if ($message === null) {
-                Log::error('Firebase authentication returned an unexpected error.', ['status' => $response->status()]);
+                Log::error('Firebase authentication returned an unexpected error.', [
+                    'status' => $response->status(),
+                    'code' => is_string($code) ? Str::limit($code, 100) : 'unknown',
+                ]);
                 $message = 'Sign in is temporarily unavailable. Please try again later.';
             }
 

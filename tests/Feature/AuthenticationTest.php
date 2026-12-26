@@ -166,6 +166,52 @@ class AuthenticationTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_registration_reports_an_invalid_firebase_web_api_key(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
+                'error' => ['message' => 'API_KEY_INVALID'],
+            ], 400),
+        ]);
+
+        $this->post('/register', [
+            'name' => 'Alex',
+            'email' => 'alex@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHasErrors([
+            'email' => 'The Firebase Web API key is invalid. Use the apiKey value from this Firebase project.',
+        ]);
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_registration_reports_when_email_password_authentication_is_disabled(): void
+    {
+        config(['services.firebase.api_key' => 'test-key']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identitytoolkit.googleapis.com/v1/accounts:signUp*' => Http::response([
+                'error' => ['message' => 'OPERATION_NOT_ALLOWED'],
+            ], 400),
+        ]);
+
+        $this->post('/register', [
+            'name' => 'Alex',
+            'email' => 'alex@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHasErrors([
+            'email' => 'Email/password sign-in is disabled in Firebase. Enable Email/Password under Authentication sign-in providers.',
+        ]);
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
     public function test_user_can_log_in_and_log_out(): void
     {
         config(['services.firebase.api_key' => 'test-key']);
