@@ -442,7 +442,7 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .product-add-button:hover{border-color:var(--lime);background:#20281c;color:var(--lime)}
 .product-place-order-button{border-color:var(--lime);background:var(--lime);color:#171b14}
 .product-place-order-button:hover{background:#ddf0ac}
-.product-add-button:disabled,.product-place-order-button:disabled{opacity:.45;cursor:not-allowed}
+.product-add-button:disabled,.product-place-order-button:disabled{border-color:#3e463b;background:#242a22;color:#9aa394;cursor:not-allowed}
 .product-dialog-add-form{display:grid;grid-template-columns:minmax(0,1fr);align-items:end;gap:14px;width:100%;margin-top:24px}
 .product-dialog-add-form[hidden]{display:none}
 .product-dialog-actions{display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
