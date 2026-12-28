@@ -15,7 +15,7 @@ const productDialogProductId = document.querySelector('#product-dialog-product-i
 const productDialogSizeField = document.querySelector('#product-dialog-size-field');
 const productDialogSize = document.querySelector('#product-dialog-size');
 const productDialogQuantity = document.querySelector('#product-dialog-quantity');
-const productDialogAddButton = productDialogAddForm?.querySelector('.product-add-button');
+const productDialogActionButtons = productDialogAddForm?.querySelectorAll('.product-dialog-actions button');
 const productDialogClose = document.querySelector('.product-dialog-close');
 let currentProductStockBySize = {};
 
@@ -25,7 +25,9 @@ function updateSelectedSizeStock() {
         productDialogStockStatus.hidden = true;
         productDialogSizeStock.textContent = 'Choose a size to see available stock.';
         productDialogQuantity.disabled = true;
-        productDialogAddButton.disabled = true;
+        productDialogActionButtons.forEach((button) => {
+            button.disabled = true;
+        });
 
         return;
     }
@@ -38,7 +40,9 @@ function updateSelectedSizeStock() {
     productDialogQuantity.max = String(Math.min(99, sizeStock));
     productDialogQuantity.value = '1';
     productDialogQuantity.disabled = sizeStock === 0;
-    productDialogAddButton.disabled = sizeStock === 0;
+    productDialogActionButtons.forEach((button) => {
+        button.disabled = sizeStock === 0;
+    });
 }
 
 if (productDialogSize) {
@@ -92,7 +96,9 @@ document.querySelectorAll('.product-trigger').forEach((button) => {
             productDialogSizeStock.hidden = productSizes.length === 0;
             productDialogQuantity.value = '1';
             productDialogQuantity.disabled = false;
-            productDialogAddButton.disabled = false;
+            productDialogActionButtons.forEach((button) => {
+                button.disabled = false;
+            });
 
             if (productSizes.length > 0) {
                 currentProductStockBySize = stockBySize;

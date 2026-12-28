@@ -174,7 +174,10 @@
                                     <label for="product-dialog-quantity">QUANTITY</label>
                                     <input type="number" id="product-dialog-quantity" name="quantity" value="1" min="1" max="99">
                                 </div>
-                                <button class="product-add-button" type="submit">ADD TO CART <span aria-hidden="true">↗</span></button>
+                                <div class="product-dialog-actions">
+                                    <button class="product-add-button" type="submit" name="destination" value="cart">ADD TO CART <span aria-hidden="true">+</span></button>
+                                    <button class="product-place-order-button" type="submit" name="destination" value="checkout">PLACE ORDER <span aria-hidden="true">↗</span></button>
+                                </div>
                             </form>
                         @endcannot
                         <div class="product-dialog-note"><span aria-hidden="true">✳</span> MADE FOR YOUR EVERY DAY</div>

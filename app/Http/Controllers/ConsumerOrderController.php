@@ -39,6 +39,7 @@ class ConsumerOrderController extends Controller
             'product_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]+$/'],
             'quantity' => ['required', 'integer', 'min:1', 'max:99'],
             'size' => ['sometimes', 'string', Rule::in(ProductCatalog::SIZES)],
+            'destination' => ['sometimes', Rule::in(['cart', 'checkout'])],
         ]);
         $product = $this->catalog->all()[$data['product_id']] ?? null;
         if ($product === null || $product['price_cents'] === null) {
@@ -81,7 +82,11 @@ class ConsumerOrderController extends Controller
         $cart[$lineId] = $quantity;
         session(['cart' => $cart]);
 
-        return redirect()->route('checkout');
+        if (($data['destination'] ?? 'cart') === 'checkout') {
+            return redirect()->route('checkout');
+        }
+
+        return redirect()->route('cart')->with('success', $product['name'].' added to your cart.');
     }
 
     public function update(Request $request, string $item): RedirectResponse
