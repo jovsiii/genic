@@ -25,8 +25,9 @@ function updateSelectedSizeStock() {
         productDialogStockStatus.hidden = true;
         productDialogSizeStock.textContent = 'Choose a size to see available stock.';
         productDialogQuantity.disabled = true;
+        const hasAvailableSize = Object.values(currentProductStockBySize).some((stock) => stock > 0);
         productDialogActionButtons.forEach((button) => {
-            button.disabled = true;
+            button.disabled = !hasAvailableSize;
         });
 
         return;

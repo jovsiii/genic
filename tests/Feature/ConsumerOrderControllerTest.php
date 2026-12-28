@@ -14,21 +14,26 @@ use Tests\TestCase;
 
 class ConsumerOrderControllerTest extends TestCase
 {
-    public function test_customer_can_add_a_priced_item_to_the_cart(): void
+    public function test_customer_can_add_item_to_cart_and_remain_on_storefront(): void
     {
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('all')->once()->andReturn([
+        $catalog->shouldReceive('all')->twice()->andReturn([
             'item1' => $this->product(),
         ]);
+        $catalog->shouldReceive('categories')->once()->andReturn(['jackets' => 'JACKETS']);
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->post(route('cart.items.store'), [
             'product_id' => 'item1',
             'quantity' => 2,
-            'destination' => 'cart',
-        ])->assertRedirect(route('cart'))
+            'destination' => 'storefront',
+        ])->assertRedirect(route('home'))
             ->assertSessionHas('cart', ['item1' => 2])
             ->assertSessionHas('success', 'Weekend Jacket added to your cart.');
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('CART (2)', false)
+            ->assertSee('Weekend Jacket added to your cart.');
     }
 
     public function test_customer_can_place_order_directly_when_adding_a_priced_item(): void

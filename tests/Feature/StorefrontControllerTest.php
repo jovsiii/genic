@@ -116,7 +116,7 @@ class StorefrontControllerTest extends TestCase
             ->assertSee('data-product-sizes="[&quot;S&quot;,&quot;M&quot;]"', false)
             ->assertSee('ADD TO CART')
             ->assertSee('PLACE ORDER')
-            ->assertSee('name="destination" value="cart"', false)
+            ->assertSee('name="destination" value="storefront"', false)
             ->assertSee('name="destination" value="checkout"', false)
             ->assertSee('name="size"', false)
             ->assertSee('id="product-dialog-description"', false)

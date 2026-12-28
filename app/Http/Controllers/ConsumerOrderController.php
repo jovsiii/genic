@@ -39,7 +39,7 @@ class ConsumerOrderController extends Controller
             'product_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]+$/'],
             'quantity' => ['required', 'integer', 'min:1', 'max:99'],
             'size' => ['sometimes', 'string', Rule::in(ProductCatalog::SIZES)],
-            'destination' => ['sometimes', Rule::in(['cart', 'checkout'])],
+            'destination' => ['sometimes', Rule::in(['cart', 'checkout', 'storefront'])],
         ]);
         $product = $this->catalog->all()[$data['product_id']] ?? null;
         if ($product === null || $product['price_cents'] === null) {
@@ -84,6 +84,10 @@ class ConsumerOrderController extends Controller
 
         if (($data['destination'] ?? 'cart') === 'checkout') {
             return redirect()->route('checkout');
+        }
+
+        if (($data['destination'] ?? 'cart') === 'storefront') {
+            return redirect()->route('home')->with('success', $product['name'].' added to your cart.');
         }
 
         return redirect()->route('cart')->with('success', $product['name'].' added to your cart.');
