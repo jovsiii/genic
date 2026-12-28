@@ -4,16 +4,20 @@ namespace App\Http\Controllers;
 
 use App\FirebaseDatabase;
 use App\FirebaseStorage;
+use App\Mail\OrderReceived;
 use App\ProductCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use RuntimeException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class ConsumerOrderController extends Controller
 {
@@ -205,6 +209,24 @@ class ConsumerOrderController extends Controller
 
         if (! is_string($orderId)) {
             throw new RuntimeException('Could not reserve stock for the order after concurrent changes. Try again.');
+        }
+
+        $notificationEmail = config('mail.from.address');
+        if (! is_string($notificationEmail) || trim($notificationEmail) === '') {
+            Log::error('Order notification email recipient is not configured.', [
+                'order_id' => $orderId,
+            ]);
+            session()->flash('error', 'Your order was placed, but the store could not be notified by email.');
+        } else {
+            try {
+                Mail::to($notificationEmail)->send(new OrderReceived($orderId, $order));
+            } catch (TransportExceptionInterface $exception) {
+                Log::error('Order notification email could not be sent.', [
+                    'order_id' => $orderId,
+                    'exception' => $exception::class,
+                ]);
+                session()->flash('error', 'Your order was placed, but the store could not be notified by email.');
+            }
         }
 
         session()->forget('cart');

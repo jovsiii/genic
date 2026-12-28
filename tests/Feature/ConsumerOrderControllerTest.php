@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\FirebaseDatabase;
 use App\FirebaseStorage;
+use App\Mail\OrderReceived;
 use App\ProductCatalog;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Tests\TestCase;
 
@@ -178,6 +180,9 @@ class ConsumerOrderControllerTest extends TestCase
     {
         $this->freezeTime();
         $this->configureGcash();
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('a', 32))]);
+        config(['mail.from.address' => 'store-owner@gmail.com']);
+        Mail::fake();
         $product = $this->product();
         $product['sizes'] = ['M'];
         $product['stock_quantity'] = 5;
@@ -267,6 +272,16 @@ class ConsumerOrderControllerTest extends TestCase
             'stock_reserved' => true,
         ], array_diff_key($savedOrder, ['created_at' => true]));
         $this->assertSame(now()->toIso8601String(), $savedOrder['created_at']);
+        Mail::assertSent(OrderReceived::class, fn (OrderReceived $mail): bool => $mail->hasTo('store-owner@gmail.com')
+            && $mail->orderId === 'GNC-1042'
+            && $mail->order['customer_email'] === 'alex@example.com'
+            && $mail->order['total_cents'] === 14198);
+        $notification = Mail::sent(OrderReceived::class)->first();
+        $this->assertNotNull($notification);
+        $renderedNotification = $notification->render();
+        $this->assertStringContainsString('GNC-1042', $renderedNotification);
+        $this->assertStringContainsString('Alex Customer', $renderedNotification);
+        $this->assertStringContainsString('141.98', $renderedNotification);
     }
 
     public function test_checkout_shows_the_flat_shipping_fee_and_immediate_gcash_payment(): void
