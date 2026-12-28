@@ -51,10 +51,19 @@
 
             <aside class="checkout-summary">
                 <div class="eyebrow"><span class="dot"></span> YOUR ORDER</div>
+                @if (session('success'))
+                    <p class="seller-notice seller-notice-success" role="status">{{ session('success') }}</p>
+                @endif
                 @foreach ($items as $item)
                     <div class="checkout-summary-item">
                         <span>{{ $item['name'] }} @if ($item['size'] !== null)<small>— {{ $item['size'] }}</small> @endif <small>× {{ $item['quantity'] }}</small></span>
                         <strong>₱{{ number_format($item['line_total_cents'] / 100, 2) }}</strong>
+                        <form method="POST" action="{{ route('cart.items.destroy', $item['cart_key']) }}">
+                            @csrf
+                            @method('DELETE')
+                            <input type="hidden" name="return_to" value="checkout">
+                            <button class="cart-remove-button" type="submit" aria-label="Remove {{ $item['name'] }} from your order">REMOVE</button>
+                        </form>
                     </div>
                 @endforeach
                 <div class="cart-summary-row"><span>Subtotal</span><strong>₱{{ number_format($subtotal_cents / 100, 2) }}</strong></div>

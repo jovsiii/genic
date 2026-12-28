@@ -52,7 +52,10 @@ class ConsumerOrderControllerTest extends TestCase
         ])->assertRedirect(route('checkout'))
             ->assertSessionHas('cart', ['item1' => 2]);
 
-        $this->get(route('checkout'))->assertOk()->assertSee('PLACE ORDER');
+        $this->get(route('checkout'))->assertOk()
+            ->assertSee('PLACE ORDER')
+            ->assertSee('aria-label="Remove Weekend Jacket from your order"', false)
+            ->assertSee('name="return_to" value="checkout"', false);
     }
 
     public function test_seller_account_cannot_access_the_customer_cart(): void
@@ -510,6 +513,25 @@ class ConsumerOrderControllerTest extends TestCase
         $this->delete(route('cart.items.destroy', 'item1'))
             ->assertRedirect(route('cart'))
             ->assertSessionHas('cart', []);
+    }
+
+    public function test_customer_can_remove_an_item_from_checkout_and_remain_there(): void
+    {
+        $this->withSession(['cart' => ['item1--m' => 1, 'item2' => 2]]);
+
+        $this->delete(route('cart.items.destroy', 'item1--m'), ['return_to' => 'checkout'])
+            ->assertRedirect(route('checkout'))
+            ->assertSessionHas('cart', ['item2' => 2])
+            ->assertSessionHas('success', 'Item removed from your order.');
+    }
+
+    public function test_customer_cannot_remove_an_item_with_an_unapproved_return_destination(): void
+    {
+        $this->withSession(['cart' => ['item1' => 1]]);
+
+        $this->delete(route('cart.items.destroy', 'item1'), ['return_to' => 'https://example.com'])
+            ->assertSessionHasErrors('return_to')
+            ->assertSessionHas('cart', ['item1' => 1]);
     }
 
     /**

@@ -116,12 +116,19 @@ class ConsumerOrderController extends Controller
         return redirect()->route('cart')->with('success', 'Cart updated.');
     }
 
-    public function remove(string $item): RedirectResponse
+    public function remove(Request $request, string $item): RedirectResponse
     {
+        $data = $request->validate([
+            'return_to' => ['sometimes', Rule::in(['cart', 'checkout'])],
+        ]);
         $cart = $this->sessionCart();
         abort_unless(array_key_exists($item, $cart), 404);
         unset($cart[$item]);
         session(['cart' => $cart]);
+
+        if (($data['return_to'] ?? 'cart') === 'checkout') {
+            return redirect()->route('checkout')->with('success', 'Item removed from your order.');
+        }
 
         return redirect()->route('cart')->with('success', 'Item removed from your cart.');
     }
