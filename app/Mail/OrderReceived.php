@@ -15,7 +15,6 @@ class OrderReceived extends Mailable
     /**
      * @param  array{
      *     customer_name: string,
-     *     customer_email: string,
      *     customer_phone: string,
      *     delivery_address: string,
      *     items: list<array{name: string, size: ?string, quantity: int, unit_price_cents: int, line_total_cents: int}>,

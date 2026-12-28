@@ -6,7 +6,6 @@ Order **{{ $orderId }}** was placed on {{ $order['created_at'] }}.
 ## Customer
 
 **Name:** {{ $order['customer_name'] }}  
-**Email:** {{ $order['customer_email'] }}  
 **Phone:** {{ $order['customer_phone'] }}  
 **Delivery address:** {{ $order['delivery_address'] }}
 

@@ -136,7 +136,6 @@ class ConsumerOrderController extends Controller
     {
         $customer = $request->validate([
             'customer_name' => ['required', 'string', 'max:120'],
-            'customer_email' => ['required', 'email', 'max:255'],
             'customer_phone' => ['required', 'string', 'regex:/^[0-9+()\-\s]{8,20}$/'],
             'delivery_address' => ['required', 'string', 'max:500'],
         ]);
@@ -159,7 +158,6 @@ class ConsumerOrderController extends Controller
         );
         $order = [
             'customer_name' => $customer['customer_name'],
-            'customer_email' => $customer['customer_email'],
             'customer_phone' => $customer['customer_phone'],
             'delivery_address' => $customer['delivery_address'],
             'items' => $items,

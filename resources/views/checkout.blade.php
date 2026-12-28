@@ -35,11 +35,6 @@
                         @error('customer_name') <p class="field-error" role="alert">{{ $message }}</p> @enderror
                     </div>
                     <div class="seller-item-field">
-                        <label for="customer-email">EMAIL ADDRESS</label>
-                        <input id="customer-email" name="customer_email" type="email" value="{{ old('customer_email') }}" maxlength="255" autocomplete="email" required aria-invalid="{{ $errors->has('customer_email') ? 'true' : 'false' }}">
-                        @error('customer_email') <p class="field-error" role="alert">{{ $message }}</p> @enderror
-                    </div>
-                    <div class="seller-item-field">
                         <label for="customer-phone">PHONE NUMBER</label>
                         <input id="customer-phone" name="customer_phone" type="tel" value="{{ old('customer_phone') }}" maxlength="20" autocomplete="tel" placeholder="09xx xxx xxxx" required aria-describedby="phone-help" aria-invalid="{{ $errors->has('customer_phone') ? 'true' : 'false' }}">
                         <p class="field-help" id="phone-help">Include a number where the seller can reach you.</p>

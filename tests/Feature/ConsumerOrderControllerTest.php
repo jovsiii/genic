@@ -240,7 +240,6 @@ class ConsumerOrderControllerTest extends TestCase
 
         $this->post(route('checkout.store'), [
             'customer_name' => 'Alex Customer',
-            'customer_email' => 'alex@example.com',
             'customer_phone' => '09171234567',
             'delivery_address' => '123 Example Street, Quezon City',
             'total_cents' => 1,
@@ -251,7 +250,6 @@ class ConsumerOrderControllerTest extends TestCase
         $this->assertSame('orders/GNC-1042', $savedPath);
         $this->assertSame([
             'customer_name' => 'Alex Customer',
-            'customer_email' => 'alex@example.com',
             'customer_phone' => '09171234567',
             'delivery_address' => '123 Example Street, Quezon City',
             'items' => [[
@@ -277,7 +275,6 @@ class ConsumerOrderControllerTest extends TestCase
         $this->assertSame(now()->toIso8601String(), $savedOrder['created_at']);
         Mail::assertSent(OrderReceived::class, fn (OrderReceived $mail): bool => $mail->hasTo('store-owner@gmail.com')
             && $mail->orderId === 'GNC-1042'
-            && $mail->order['customer_email'] === 'alex@example.com'
             && $mail->order['total_cents'] === 14198);
         $notification = Mail::sent(OrderReceived::class)->first();
         $this->assertNotNull($notification);
@@ -285,6 +282,7 @@ class ConsumerOrderControllerTest extends TestCase
         $this->assertStringContainsString('GNC-1042', $renderedNotification);
         $this->assertStringContainsString('Alex Customer', $renderedNotification);
         $this->assertStringContainsString('141.98', $renderedNotification);
+        $this->assertStringNotContainsString('Email:', $renderedNotification);
     }
 
     public function test_checkout_shows_the_flat_shipping_fee_and_immediate_gcash_payment(): void
@@ -298,6 +296,8 @@ class ConsumerOrderControllerTest extends TestCase
         $this->get(route('checkout'))->assertOk()
             ->assertSee('GCash transfer')
             ->assertSee('receive your GCash payment instructions')
+            ->assertDontSee('EMAIL ADDRESS')
+            ->assertDontSee('name="customer_email"', false)
             ->assertSee('Flat shipping')
             ->assertSee('₱50.00');
     }
@@ -450,7 +450,6 @@ class ConsumerOrderControllerTest extends TestCase
 
         $this->post(route('checkout.store'), [
             'customer_name' => 'Alex Customer',
-            'customer_email' => 'alex@example.com',
             'customer_phone' => '09171234567',
             'delivery_address' => '123 Example Street, Quezon City',
         ])->assertRedirect(route('cart'))
@@ -470,7 +469,6 @@ class ConsumerOrderControllerTest extends TestCase
 
         $this->post(route('checkout.store'))->assertSessionHasErrors([
             'customer_name',
-            'customer_email',
             'customer_phone',
             'delivery_address',
         ]);
