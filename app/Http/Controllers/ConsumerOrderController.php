@@ -81,7 +81,7 @@ class ConsumerOrderController extends Controller
         $cart[$lineId] = $quantity;
         session(['cart' => $cart]);
 
-        return redirect()->route('cart')->with('success', $product['name'].' added to your cart.');
+        return redirect()->route('checkout');
     }
 
     public function update(Request $request, string $item): RedirectResponse

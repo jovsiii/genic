@@ -14,10 +14,11 @@ use Tests\TestCase;
 
 class ConsumerOrderControllerTest extends TestCase
 {
-    public function test_customer_can_add_a_priced_item_to_the_cart(): void
+    public function test_adding_a_priced_item_goes_straight_to_checkout(): void
     {
+        $this->configureGcash();
         $catalog = Mockery::mock(ProductCatalog::class);
-        $catalog->shouldReceive('all')->once()->andReturn([
+        $catalog->shouldReceive('all')->twice()->andReturn([
             'item1' => $this->product(),
         ]);
         $this->app->instance(ProductCatalog::class, $catalog);
@@ -25,8 +26,10 @@ class ConsumerOrderControllerTest extends TestCase
         $this->post(route('cart.items.store'), [
             'product_id' => 'item1',
             'quantity' => 2,
-        ])->assertRedirect(route('cart'))
+        ])->assertRedirect(route('checkout'))
             ->assertSessionHas('cart', ['item1' => 2]);
+
+        $this->get(route('checkout'))->assertOk()->assertSee('PLACE ORDER');
     }
 
     public function test_seller_account_cannot_access_the_customer_cart(): void
@@ -112,12 +115,12 @@ class ConsumerOrderControllerTest extends TestCase
             'product_id' => 'item1',
             'quantity' => 2,
             'size' => 'S',
-        ])->assertRedirect(route('cart'));
+        ])->assertRedirect(route('checkout'));
         $this->post(route('cart.items.store'), [
             'product_id' => 'item1',
             'quantity' => 1,
             'size' => 'M',
-        ])->assertRedirect(route('cart'));
+        ])->assertRedirect(route('checkout'));
         $this->post(route('cart.items.store'), [
             'product_id' => 'item1',
             'quantity' => 1,
@@ -154,12 +157,12 @@ class ConsumerOrderControllerTest extends TestCase
             'product_id' => 'item1',
             'quantity' => 2,
             'size' => 'S',
-        ])->assertRedirect(route('cart'));
+        ])->assertRedirect(route('checkout'));
         $this->post(route('cart.items.store'), [
             'product_id' => 'item1',
             'quantity' => 1,
             'size' => 'M',
-        ])->assertRedirect(route('cart'))
+        ])->assertRedirect(route('checkout'))
             ->assertSessionHas('cart', ['item1--s' => 2, 'item1--m' => 1]);
 
         $this->get(route('cart'))->assertOk()
