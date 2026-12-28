@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Discover GENIC: everyday menswear for wherever life takes you.">
     <title>GENIC — Everyday menswear</title>
-    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v={{ filemtime(public_path('favicon.png')) }}">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v={{ md5_file(public_path('favicon.png')) }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://images.unsplash.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/storefront.css').'?v='.filemtime(public_path('css/storefront.css')) }}">
-    <script src="{{ asset('js/storefront.js').'?v='.filemtime(public_path('js/storefront.js')) }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('css/storefront.css').'?v='.md5_file(public_path('css/storefront.css')) }}">
+    <script src="{{ asset('js/storefront.js').'?v='.md5_file(public_path('js/storefront.js')) }}" defer></script>
 </head>
 <body>
     <div class="announcement">A LITTLE LESS ORDINARY. A LOT MORE YOU. <span>✳</span> GET TO KNOW GENIC</div>

@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Seller items — GENIC</title>
-    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v={{ filemtime(public_path('favicon.png')) }}">
+    <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v={{ md5_file(public_path('favicon.png')) }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/storefront.css').'?v='.filemtime(public_path('css/storefront.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/storefront.css').'?v='.md5_file(public_path('css/storefront.css')) }}">
 </head>
 <body class="seller-dashboard">
     <div class="seller-shell">
@@ -293,6 +293,6 @@
             </main>
         </div>
     </div>
-    <script src="{{ asset('js/seller-items.js').'?v='.filemtime(public_path('js/seller-items.js')) }}" defer></script>
+    <script src="{{ asset('js/seller-items.js').'?v='.md5_file(public_path('js/seller-items.js')) }}" defer></script>
 </body>
 </html>

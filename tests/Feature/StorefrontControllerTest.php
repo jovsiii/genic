@@ -99,6 +99,10 @@ class StorefrontControllerTest extends TestCase
         $this->app->instance(ProductCatalog::class, $catalog);
 
         $this->get(route('home'))->assertOk()
+            ->assertSee(
+                'href="'.asset('css/storefront.css').'?v='.md5_file(public_path('css/storefront.css')).'"',
+                false,
+            )
             ->assertSee('>ALL PIECES</button>', false)
             ->assertSee('The Weekend Jacket')
             ->assertSee('data-category="jackets"', false)
