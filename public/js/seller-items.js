@@ -1,7 +1,7 @@
 const categorySelect = document.querySelector('#category');
 const newCategoryField = document.querySelector('#new-category-field');
 const newCategoryInput = document.querySelector('#new_category');
-const imageInput = document.querySelector('#images');
+const imageInput = document.querySelector('.seller-item-form input[name="images[]"]');
 const imagePreviews = document.querySelector('#image-previews');
 const imageSelectionStatus = document.querySelector('#image-selection-status');
 

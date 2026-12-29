@@ -44,7 +44,7 @@
                         <div class="eyebrow"><span class="dot"></span> BUILD YOUR COLLECTION</div>
                         @if ($editProduct)
                             <h1>Edit an <em>item.</em></h1>
-                            <p>Update this item's details. Its existing photos will stay unchanged.</p>
+                            <p>Update this item's details and manage its photos.</p>
                         @else
                             <h1>Add an <em>item.</em></h1>
                             <p>Add pieces to your storefront. Items appear in the collection as soon as you save them.</p>
@@ -61,13 +61,15 @@
                     @php
                         $editPrice = $editProduct['price_cents'] === null ? '' : number_format($editProduct['price_cents'] / 100, 2, '.', '');
                         $editSizes = (array) old('sizes', $editProduct['sizes'] ?? []);
+                        $existingImageUrls = $editProduct['image_urls'] ?? (($editProduct['image_url'] ?? null) === null ? [] : [$editProduct['image_url']]);
+                        $keptImageUrls = (array) old('keep_image_urls', $existingImageUrls);
                     @endphp
                     <section class="seller-items-section" aria-labelledby="seller-edit-item-heading">
                         <div class="seller-section-heading">
                             <div><div class="eyebrow"><span class="dot"></span> EDIT PIECE</div><h2 id="seller-edit-item-heading">Item details<span>.</span></h2></div>
                         </div>
 
-                        <form method="POST" action="{{ route('seller.items.update', $editProductId) }}" class="seller-item-form">
+                        <form method="POST" action="{{ route('seller.items.update', $editProductId) }}" enctype="multipart/form-data" class="seller-item-form">
                             @csrf
                             @method('PUT')
                             <div class="seller-item-field">
@@ -133,7 +135,33 @@
                                 <textarea id="edit-item-description" name="description" maxlength="500" required aria-invalid="{{ $errors->has('description') ? 'true' : 'false' }}" @error('description') aria-describedby="edit-item-description-error" @enderror>{{ old('description', $editProduct['description']) }}</textarea>
                                 @error('description') <p class="field-error" id="edit-item-description-error" role="alert">{{ $message }}</p> @enderror
                             </div>
-                            <p class="field-help seller-item-field-wide">Existing photos are not changed when you edit item details.</p>
+                            <div class="seller-item-field seller-item-field-wide">
+                                <span class="seller-field-label">EXISTING PHOTOS</span>
+                                @if ($existingImageUrls !== [])
+                                    <p class="field-help">Uncheck a photo to remove it from this item. Keep at least one photo, or upload a replacement.</p>
+                                    <div class="seller-image-previews" role="list" aria-label="Existing item photos">
+                                        @foreach ($existingImageUrls as $imageUrl)
+                                            <div class="seller-image-preview" role="listitem">
+                                                <img src="{{ $imageUrl }}" alt="{{ $editProduct['name'] }} photo {{ $loop->iteration }}" loading="lazy" referrerpolicy="no-referrer">
+                                                <label class="seller-image-preview-keep">
+                                                    <input type="checkbox" name="keep_image_urls[]" value="{{ $imageUrl }}" @checked(in_array($imageUrl, $keptImageUrls, true))>
+                                                    KEEP PHOTO
+                                                </label>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <p class="field-help">This item has no saved photos yet. Upload at least one below.</p>
+                                @endif
+                                <label for="edit-images">ADD NEW PHOTOS <span>(OPTIONAL, JPG, PNG OR WEBP; MAX 2 MB EACH)</span></label>
+                                <input id="edit-images" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-invalid="{{ ($errors->has('images') || $errors->has('images.*')) ? 'true' : 'false' }}" aria-describedby="edit-images-help @if ($errors->has('images') || $errors->has('images.*')) edit-images-error @endif">
+                                <p class="field-help" id="edit-images-help">New photos are added after the photos you keep.</p>
+                                @if ($errors->has('images') || $errors->has('images.*'))
+                                    <p class="field-error" id="edit-images-error" role="alert">{{ $errors->first('images') ?: $errors->first('images.*') }}</p>
+                                @endif
+                                <p class="field-help" id="image-selection-status" role="status" aria-live="polite"></p>
+                                <div class="seller-image-previews" id="image-previews" role="list" aria-label="New photo previews" aria-live="polite" hidden></div>
+                            </div>
                             <button class="seller-item-submit" type="submit">SAVE CHANGES <span aria-hidden="true">↗</span></button>
                             <a class="seller-item-cancel" href="{{ route('seller.items.index') }}">CANCEL</a>
                         </form>

@@ -99,27 +99,58 @@ class SellerItemController extends Controller
         return redirect()->route('seller.items.index')->with('success', 'Item added to your store.');
     }
 
-    public function update(Request $request, string $item, ProductCatalog $catalog): RedirectResponse
+    public function update(Request $request, string $item, ProductCatalog $catalog, CloudinaryStorage $storage): RedirectResponse
     {
-        $categories = $catalog->categories();
+        $products = $catalog->all();
+        $existingProduct = $products[$item] ?? null;
+        abort_unless($existingProduct !== null, 404);
+        $existingImageUrls = $existingProduct['image_urls'];
         $product = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', 'string', Rule::in(array_keys($categories))],
+            'category' => ['required', 'string', Rule::in(array_keys($catalog->categories()))],
             'description' => ['required', 'string', 'max:500'],
             'price' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'image_url' => ['prohibited'],
             'image_urls' => ['prohibited'],
-            'images' => ['prohibited'],
+            'keep_image_urls' => ['sometimes', 'array'],
+            'keep_image_urls.*' => ['required', 'string', 'distinct', Rule::in($existingImageUrls)],
+            'images' => ['sometimes', 'array', 'max:10'],
+            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             ...$this->sizeValidationRules(),
             ...$this->stockValidationRules($request),
         ]);
 
+        $keptImageUrls = $product['keep_image_urls'] ?? [];
+        $images = $product['images'] ?? [];
+        if ($keptImageUrls === [] && $images === []) {
+            throw ValidationException::withMessages([
+                'images' => 'Keep at least one existing photo or upload a new photo.',
+            ]);
+        }
+
         $product['sizes'] = array_values(array_unique($product['sizes'] ?? []));
         $product = $this->normalizeStockData($product);
         $product['price_cents'] = $this->priceToCents((string) $product['price']);
-        unset($product['price']);
+        unset($product['price'], $product['keep_image_urls'], $product['images']);
 
-        abort_unless($catalog->update($item, $product), 404);
+        $uploadedImageIds = [];
+        try {
+            foreach ($images as $image) {
+                $imageId = (string) Str::uuid();
+                $uploadedImageIds[] = $imageId;
+                $keptImageUrls[] = $storage->uploadProductImage($imageId, $image);
+            }
+
+            $product['image_urls'] = array_values($keptImageUrls);
+            $product['image_url'] = $product['image_urls'][0] ?? null;
+            abort_unless($catalog->update($item, $product), 404);
+        } catch (Throwable $exception) {
+            foreach ($uploadedImageIds as $imageId) {
+                Log::warning('A Cloudinary product image may need cleanup after item update failed.', ['image_id' => $imageId]);
+            }
+
+            throw $exception;
+        }
 
         return redirect()->route('seller.items.index')->with('success', 'Item updated.');
     }

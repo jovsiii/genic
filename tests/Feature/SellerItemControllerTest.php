@@ -360,6 +360,7 @@ class SellerItemControllerTest extends TestCase
         $savedProduct = null;
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn(['item1' => $original]);
         $database->shouldReceive('getWithEtag')->once()->with('products/item1')->andReturn([$original, 'etag-1']);
         $database->shouldReceive('put')->once()
             ->withArgs(function (string $path, array $product, ?string $etag = null) use (&$savedProduct): bool {
@@ -375,6 +376,7 @@ class SellerItemControllerTest extends TestCase
             'category' => 'jackets',
             'description' => 'A refreshed description.',
             'price' => '125.50',
+            'keep_image_urls' => $original['image_urls'],
             'stock_by_size' => ['L' => '3', 'XL' => '5'],
             'sizes' => ['L', 'XL'],
         ])->assertRedirect(route('seller.items.index'))
@@ -391,7 +393,7 @@ class SellerItemControllerTest extends TestCase
         ], $savedProduct);
     }
 
-    public function test_owner_can_open_an_item_edit_form_with_saved_values(): void
+    public function test_owner_can_open_an_item_edit_form_with_saved_values_and_photo_controls(): void
     {
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
@@ -415,7 +417,10 @@ class SellerItemControllerTest extends TestCase
             ->assertSee('value="99.99"', false)
             ->assertSee('An older catalog item.', false)
             ->assertSee('name="sizes[]" value="M" checked', false)
-            ->assertSee('Existing photos are not changed when you edit item details.')
+            ->assertSee('name="keep_image_urls[]" value="https://images.example.com/front.jpg" checked', false)
+            ->assertSee('front.jpg', false)
+            ->assertSee('name="images[]"', false)
+            ->assertSee('ADD NEW PHOTOS')
             ->assertSee(route('seller.items.update', 'item1'), false);
     }
 
@@ -424,6 +429,16 @@ class SellerItemControllerTest extends TestCase
         $this->asOwner();
         $database = Mockery::mock(FirebaseDatabase::class);
         $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn([
+            'item1' => [
+                'name' => 'Original Jacket',
+                'category' => 'jackets',
+                'description' => 'An older catalog item.',
+                'price_cents' => 9999,
+                'image_url' => 'https://images.example.com/front.jpg',
+                'image_urls' => ['https://images.example.com/front.jpg'],
+            ],
+        ]);
         $database->shouldNotReceive('getWithEtag');
         $database->shouldNotReceive('put');
         $this->app->instance(FirebaseDatabase::class, $database);
@@ -435,6 +450,117 @@ class SellerItemControllerTest extends TestCase
             'price' => '125.50',
             'image_urls' => ['https://images.example.com/changed.jpg'],
         ])->assertSessionHasErrors('image_urls');
+    }
+
+    public function test_owner_can_remove_saved_photos_and_upload_new_photos_while_editing(): void
+    {
+        $this->asOwner();
+        $original = [
+            'name' => 'Original Jacket',
+            'category' => 'jackets',
+            'description' => 'An older catalog item.',
+            'price_cents' => 9999,
+            'image_url' => 'https://images.example.com/front.jpg',
+            'image_urls' => [
+                'https://images.example.com/front.jpg',
+                'https://images.example.com/back.jpg',
+            ],
+        ];
+        $storage = Mockery::mock(CloudinaryStorage::class);
+        $storage->shouldReceive('uploadProductImage')->once()
+            ->withArgs(fn (string $id, UploadedFile $image): bool => Str::isUuid($id)
+                && $image->getClientOriginalName() === 'side.png')
+            ->andReturn('https://images.example.com/side.png');
+        $this->app->instance(CloudinaryStorage::class, $storage);
+        $savedProduct = null;
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn(['item1' => $original]);
+        $database->shouldReceive('getWithEtag')->once()->with('products/item1')->andReturn([$original, 'etag-1']);
+        $database->shouldReceive('put')->once()
+            ->withArgs(function (string $path, array $product, ?string $etag = null) use (&$savedProduct): bool {
+                $savedProduct = $product;
+
+                return $path === 'products/item1' && $etag === 'etag-1';
+            })
+            ->andReturn(true);
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->put(route('seller.items.update', 'item1'), [
+            'name' => 'Updated Jacket',
+            'category' => 'jackets',
+            'description' => 'A refreshed description.',
+            'price' => '125.50',
+            'keep_image_urls' => ['https://images.example.com/back.jpg'],
+            'images' => [UploadedFile::fake()->createWithContent('side.png', 'image data')],
+        ])->assertRedirect(route('seller.items.index'))
+            ->assertSessionHas('success', 'Item updated.');
+
+        $this->assertSame([
+            'https://images.example.com/back.jpg',
+            'https://images.example.com/side.png',
+        ], $savedProduct['image_urls']);
+        $this->assertSame('https://images.example.com/back.jpg', $savedProduct['image_url']);
+    }
+
+    public function test_item_edit_requires_at_least_one_existing_or_new_photo(): void
+    {
+        $this->asOwner();
+        $original = [
+            'name' => 'Original Jacket',
+            'category' => 'jackets',
+            'description' => 'An older catalog item.',
+            'price_cents' => 9999,
+            'image_url' => 'https://images.example.com/front.jpg',
+            'image_urls' => ['https://images.example.com/front.jpg'],
+        ];
+        $storage = Mockery::mock(CloudinaryStorage::class);
+        $storage->shouldNotReceive('uploadProductImage');
+        $this->app->instance(CloudinaryStorage::class, $storage);
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn(['item1' => $original]);
+        $database->shouldNotReceive('getWithEtag');
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->put(route('seller.items.update', 'item1'), [
+            'name' => 'Updated Jacket',
+            'category' => 'jackets',
+            'description' => 'A refreshed description.',
+            'price' => '125.50',
+            'keep_image_urls' => [],
+        ])->assertSessionHasErrors([
+            'images' => 'Keep at least one existing photo or upload a new photo.',
+        ]);
+    }
+
+    public function test_item_edit_rejects_a_photo_url_that_does_not_belong_to_the_item(): void
+    {
+        $this->asOwner();
+        $database = Mockery::mock(FirebaseDatabase::class);
+        $database->shouldReceive('get')->once()->with('categories')->andReturn([]);
+        $database->shouldReceive('get')->once()->with('products')->andReturn([
+            'item1' => [
+                'name' => 'Original Jacket',
+                'category' => 'jackets',
+                'description' => 'An older catalog item.',
+                'price_cents' => 9999,
+                'image_url' => 'https://images.example.com/front.jpg',
+                'image_urls' => ['https://images.example.com/front.jpg'],
+            ],
+        ]);
+        $database->shouldNotReceive('getWithEtag');
+        $database->shouldNotReceive('put');
+        $this->app->instance(FirebaseDatabase::class, $database);
+
+        $this->put(route('seller.items.update', 'item1'), [
+            'name' => 'Updated Jacket',
+            'category' => 'jackets',
+            'description' => 'A refreshed description.',
+            'price' => '125.50',
+            'keep_image_urls' => ['https://example.com/external.jpg'],
+        ])->assertSessionHasErrors('keep_image_urls.0');
     }
 
     public function test_owner_can_reuse_a_saved_custom_category_for_another_item(): void

@@ -141,6 +141,8 @@ h1 em,h2 em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.07em}
 .seller-image-preview{min-width:0;border:1px solid #596052;background:#101310}
 .seller-image-preview img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}
 .seller-image-preview-name{display:block;padding:8px 8px 0;color:#d0d6ca;font-size:11px;overflow-wrap:anywhere}
+.seller-image-preview-keep{display:flex;align-items:center;gap:8px;padding:10px;color:#d0d6ca;font-size:10px;font-weight:700;letter-spacing:.06em;cursor:pointer}
+.seller-image-preview-keep input{width:auto;min-height:0;accent-color:var(--lime)}
 .seller-image-preview-remove{width:calc(100% - 16px);min-height:34px;margin:8px;padding:6px;border:1px solid #a56c6c;background:#211817;color:#f0bbbb;font-size:10px;font-weight:700;letter-spacing:.06em;cursor:pointer}
 .seller-image-preview-remove:hover{background:#3d2928}
 .seller-image-preview-remove:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
