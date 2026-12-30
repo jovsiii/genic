@@ -4,6 +4,25 @@ const newCategoryInput = document.querySelector('#new_category');
 const imageInput = document.querySelector('.seller-item-form input[name="images[]"]');
 const imagePreviews = document.querySelector('#image-previews');
 const imageSelectionStatus = document.querySelector('#image-selection-status');
+const sellerCategoryFilters = document.querySelectorAll('[data-seller-category-filter]');
+const sellerProductCards = document.querySelectorAll('[data-seller-product-category]');
+
+sellerCategoryFilters.forEach((button) => {
+    button.addEventListener('click', () => {
+        const selectedCategory = button.dataset.sellerCategoryFilter;
+
+        sellerCategoryFilters.forEach((filter) => {
+            const isSelected = filter === button;
+            filter.classList.toggle('is-active', isSelected);
+            filter.setAttribute('aria-pressed', String(isSelected));
+        });
+
+        sellerProductCards.forEach((card) => {
+            card.hidden = selectedCategory !== 'all'
+                && card.dataset.sellerProductCategory !== selectedCategory;
+        });
+    });
+});
 
 if (categorySelect && newCategoryField && newCategoryInput) {
     const updateNewCategoryField = () => {

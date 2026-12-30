@@ -268,9 +268,24 @@
                         <span class="seller-order-count">{{ count($products) }} {{ count($products) === 1 ? 'ITEM' : 'ITEMS' }}</span>
                     </div>
                     @if (count($products) > 0)
+                        @php
+                            $productCategoryCounts = collect($products)->countBy('category');
+                        @endphp
+                        <div class="seller-item-category-filters" role="group" aria-label="Filter added items by category">
+                            <button type="button" class="seller-item-category-filter is-active" data-seller-category-filter="all" aria-pressed="true">
+                                ALL ITEMS <span>{{ count($products) }}</span>
+                            </button>
+                            @foreach ($categories as $categoryKey => $categoryLabel)
+                                @if ($productCategoryCounts->has($categoryKey))
+                                    <button type="button" class="seller-item-category-filter" data-seller-category-filter="{{ $categoryKey }}" aria-pressed="false">
+                                        {{ $categoryLabel }} <span>{{ $productCategoryCounts->get($categoryKey) }}</span>
+                                    </button>
+                                @endif
+                            @endforeach
+                        </div>
                         <div class="seller-product-grid">
                             @foreach ($products as $id => $product)
-                                <article class="seller-product-card">
+                                <article class="seller-product-card" data-seller-product-category="{{ $product['category'] }}">
                                     <div class="seller-product-image">
                                         @if ($product['image_url'])
                                             <img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" loading="lazy" referrerpolicy="no-referrer">
